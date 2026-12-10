@@ -184,7 +184,7 @@
           <div>
             <h2 class="font-rpg font-bold text-base text-white flex items-center gap-1.5">🔥 XP MULTIPLIER & STREAK</h2>
             <p class="text-[11px] text-slate-400">
-              Streak <span class="text-emerald-400 font-bold">+0.1x/day</span> • 6h no-craving <span class="text-rose-400 font-bold">-0.05x</span> (floor <span class="text-amber-300 font-bold">0.8x</span>)
+              Streak <span class="text-emerald-400 font-bold">+0.1x/day</span> • 6h no-craving <span class="text-rose-400 font-bold">-0.05x</span> (floor <span class="text-amber-300 font-bold">0.8x</span>) • <span class="text-cyan-300 font-semibold">Auto-resets at 12:00 AM</span>
             </p>
           </div>
           <div class="bg-slate-950 border border-amber-400/50 rounded-2xl px-3 py-1.5 text-center shrink-0">
@@ -202,7 +202,7 @@
           <div>
             <div class="text-[9px] text-slate-400 font-bold uppercase">Craving Penalty</div>
             <div id="craving-penalty-display" class="font-rpg font-bold text-sm text-rose-300">-0.00x</div>
-            <div class="text-[10px] text-slate-400 font-semibold">Floor: 0.8x</div>
+            <div class="text-[10px] text-slate-400 font-semibold">Resets 12 AM</div>
           </div>
           <div>
             <div class="text-[9px] text-slate-400 font-bold uppercase">Next 6h Check</div>
@@ -317,7 +317,7 @@
         </div>
       </div>
 
-      <!-- Craving & Snack Parry + Hydration/Standing + 3-Hour Carb-Free Timer -->
+      <!-- Craving & Snack Parry + Hydration/Standing + Escalating 3-Hour Carb-Free Timer -->
       <div class="rpg-card p-4 space-y-3.5">
         <div>
           <div class="flex items-center justify-between gap-2 mb-1">
@@ -361,18 +361,21 @@
 
         <div class="pt-3 border-t border-slate-800">
           <div class="flex items-center justify-between gap-2 mb-1">
-            <h3 class="font-rpg font-bold text-sm text-white">⏱️ 3-HOUR CARB-FREE TIMER</h3>
-            <span id="carb-timer-display" class="font-mono font-bold text-xs text-emerald-300 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded">00:00:00</span>
+            <h3 class="font-rpg font-bold text-sm text-white">⏱️ 3-HOUR CARB-FREE STREAK</h3>
+            <div class="flex items-center gap-1.5">
+              <span id="carb-mult-badge" class="text-[10px] font-bold text-amber-300 bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 rounded">1.00x</span>
+              <span id="carb-timer-display" class="font-mono font-bold text-xs text-emerald-300 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded">00:00:00</span>
+            </div>
           </div>
           <p class="text-[11px] text-slate-400 mb-2">
-            Every 3 hours carb-free unlocks <span class="text-amber-300 font-bold">+150 Base XP</span>. Claimed milestones: <span id="carb-milestones-claimed" class="text-emerald-300 font-bold">0</span>.
+            Starts at <span class="text-amber-300 font-bold">50 Base XP</span> and gains <span class="text-emerald-300 font-bold">+0.25x</span> every consecutive 3h claimed (resets to 1.00x if carbs are eaten). Claimed: <span id="carb-milestones-claimed" class="text-emerald-300 font-bold">0</span>.
           </p>
           <div class="grid grid-cols-2 gap-2">
             <button type="button" id="btn-claim-carb" onclick="claimCarbMilestone(event)" class="rpg-btn btn-emerald py-2 text-xs" disabled>
-              Claim 3h (+150 XP)
+              Claim 3h (+50 XP)
             </button>
             <button type="button" onclick="resetCarbTimer()" class="rpg-btn btn-slate py-2 text-xs">
-              Reset Carb Timer
+              🍞 Ate Carbs (Reset)
             </button>
           </div>
         </div>
@@ -604,7 +607,7 @@
             <option value="Legendary">Legendary</option>
           </select>
         </div>
-        <input id="dex-search-input" type="text" oninput="renderDexGrid()" placeholder="Search #001-#100, name, or variant..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mb-2.5 focus:outline-none focus:border-indigo-500" />
+        <input id="dex-search-input" type="text" oninput="renderDexGrid()" placeholder="Search #001-#100, name, or chassis..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white mb-2.5 focus:outline-none focus:border-indigo-500" />
         <div id="dex-grid" class="grid grid-cols-2 gap-2.5 max-h-96 overflow-y-auto pr-0.5"></div>
       </div>
 
@@ -758,6 +761,7 @@
     var SIX_HOURS_MS = 6 * 3600000;
     var CRAVING_XP_BASE = 75;
     var CRAVING_DAILY_XP_CAP_CLAIMS = 3;
+    var CARB_BASE_XP = 50;
 
     var MONSTER_PALETTES = [
       { primary: '#312e81', secondary: '#818cf8', accent: '#34d399', highlight: '#c7d2fe' },
@@ -1161,11 +1165,16 @@
     var SHOP_ITEMS = buildShopCatalog();
 
     // =======================================================================
-    // 2. STATE, STREAK MULTIPLIER & PROGRESSION HELPERS
+    // 2. STATE, MIDNIGHT PENALTY RESET, STREAK MULTIPLIER & PROGRESSION
     // =======================================================================
     function getTodayKey(offsetDays) {
       var d = new Date(Date.now() + (offsetDays || 0) * 86400000);
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function getMidnightTimestampForToday() {
+      var now = new Date();
+      return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0).getTime();
     }
 
     function generateRandomWildEncounter() {
@@ -1214,6 +1223,7 @@
       shieldActive: false,
 
       lastActiveDate: getTodayKey(0),
+      lastMidnightResetDate: getTodayKey(0),
       loginStreakDays: 1,
       lastCravingBlockTime: Date.now(),
       cravingXpClaimsToday: 0,
@@ -1231,6 +1241,7 @@
 
       carbTimerStart: Date.now(),
       carbMilestonesClaimed: 0,
+      carbStreakCount: 0,
 
       runAmDoneToday: false,
       runPmDoneToday: false,
@@ -1293,6 +1304,7 @@
         if (!Array.isArray(merged.ownedItems)) merged.ownedItems = DEFAULT_STATE.ownedItems.slice();
         if (!Array.isArray(merged.caughtMonsters)) merged.caughtMonsters = [];
         if (!Array.isArray(merged.scanTimestamps)) merged.scanTimestamps = [];
+        if (typeof merged.carbStreakCount !== 'number') merged.carbStreakCount = 0;
         if (!merged.wildMonster || !MONSTER_SPECIES.some(function (s) { return s.id === merged.wildMonster.speciesId; })) {
           merged.wildMonster = generateRandomWildEncounter();
         }
@@ -1308,10 +1320,23 @@
       }
     }
 
+    function ensureMidnightPenaltyReset() {
+      if (!state) return false;
+      var today = getTodayKey(0);
+      var todayMidnight = getMidnightTimestampForToday();
+      if (state.lastMidnightResetDate !== today || (state.lastCravingBlockTime || 0) < todayMidnight) {
+        state.lastMidnightResetDate = today;
+        state.lastCravingBlockTime = Math.max(todayMidnight, state.lastCravingBlockTime || todayMidnight);
+        return true;
+      }
+      return false;
+    }
+
     function evaluateDailyRolloverAndStreak() {
       if (!state) return;
       var today = getTodayKey(0);
       var yesterday = getTodayKey(-1);
+      var didReset = ensureMidnightPenaltyReset();
       if (state.lastActiveDate !== today) {
         state.loginStreakDays = state.lastActiveDate === yesterday ? Math.max(1, (state.loginStreakDays || 1) + 1) : 1;
         state.lastActiveDate = today;
@@ -1323,15 +1348,18 @@
         state.runAmDoneToday = false;
         state.runPmDoneToday = false;
         state.doubleRunBonusToday = false;
+        didReset = true;
       }
+      if (didReset) saveState();
     }
 
     function getXpMultiplierInfo() {
+      ensureMidnightPenaltyReset();
       var streakDays = Math.max(1, state.loginStreakDays || 1);
       var streakBonus = +((streakDays - 1) * 0.1).toFixed(2);
       var baseMult = +(1.0 + streakBonus).toFixed(2);
 
-      var lastBlock = state.lastCravingBlockTime || Date.now();
+      var lastBlock = state.lastCravingBlockTime || getMidnightTimestampForToday();
       var elapsedMs = Math.max(0, Date.now() - lastBlock);
       var sixHourPeriods = Math.floor(elapsedMs / SIX_HOURS_MS);
       var rawPenalty = +(sixHourPeriods * 0.05).toFixed(2);
@@ -1351,6 +1379,11 @@
         effectiveMult: effectiveMult,
         msUntilNext6hCheck: msUntilNext6hCheck
       };
+    }
+
+    function getCarbStreakMultiplier() {
+      var count = Math.max(0, state.carbStreakCount || 0);
+      return +(1.0 + count * 0.25).toFixed(2);
     }
 
     function xpNeededForLevel(lvl) {
@@ -1491,7 +1524,7 @@
     }
 
     // =======================================================================
-    // 3. MEGACHIBI VINYL STICKER HEROINE & 100 MONSTER RENDERER
+    // 3. MEGACHIBI VINYL STICKER HEROINE & 100 MONSTER RENDERER (25 BESPOKE FACES)
     // =======================================================================
     var svgCounter = 0;
     function nextUid(prefix) {
@@ -1505,7 +1538,6 @@
       var hairStyle = state.equippedHeroHair || 'hh_flowing';
       var outfit = state.equippedHeroOutfit || 'ho_mantle';
 
-      // Back hair silhouette
       var hairBackSvg = '';
       if (hairStyle === 'hh_bob') {
         hairBackSvg = '<path d="M31 62 C31 38 89 38 89 62 L92 98 Q60 105 28 98 Z" fill="' + hairCol.main + '" stroke="#0b0d14" stroke-width="2.7"/>';
@@ -1576,7 +1608,6 @@
           '<path d="M34 104 Q32 131 37 137 M86 104 Q88 131 83 137" fill="none" stroke="' + hairCol.streak + '" stroke-width="4.5" stroke-linecap="round"/>';
       }
 
-      // Outfits & Accessories
       var backAccessorySvg = '';
       var outfitBodySvg = '';
       var headAccessorySvg = '';
@@ -1830,6 +1861,301 @@
       );
     }
 
+    // 25 Bespoke Chassis Facial Geometries
+    function renderMonsterForegroundFace(arch, p) {
+      // #001 BEHOLDER: Giant central slit-pupil Cyclops eye + fanged lower maw
+      if (arch === 'beholder') {
+        return (
+          '<ellipse cx="60" cy="56" rx="17" ry="13.5" fill="#ffffff" stroke="#0b0d14" stroke-width="2.5"/>' +
+          '<circle cx="60" cy="56" r="9" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="1.8"/>' +
+          '<ellipse cx="60" cy="56" rx="3" ry="7.5" fill="#0b0d14"/>' +
+          '<circle cx="55.5" cy="51.5" r="3" fill="#ffffff"/>' +
+          '<path d="M44 74 Q60 86 76 74 Z" fill="#450a0a" stroke="#0b0d14" stroke-width="2.3"/>' +
+          '<polygon points="49,74 52,80 55,75" fill="#ffffff"/><polygon points="65,75 68,80 71,74" fill="#ffffff"/>'
+        );
+      }
+
+      // #002 MOTH: Hexagonal faceted insectoid compound eyes + curled proboscis
+      if (arch === 'moth') {
+        return (
+          '<polygon points="43,46 49,42 55,46 55,54 49,58 43,54" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2.2"/>' +
+          '<polygon points="65,46 71,42 77,46 77,54 71,58 65,54" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2.2"/>' +
+          '<line x1="45" y1="50" x2="53" y2="50" stroke="#0b0d14" stroke-width="1.2" opacity="0.55"/>' +
+          '<line x1="67" y1="50" x2="75" y2="50" stroke="#0b0d14" stroke-width="1.2" opacity="0.55"/>' +
+          '<circle cx="47" cy="46.5" r="2" fill="#ffffff"/><circle cx="69" cy="46.5" r="2" fill="#ffffff"/>' +
+          '<path d="M60 58 Q60 65 55 65 Q52 65 53 62" fill="none" stroke="#0b0d14" stroke-width="2.1" stroke-linecap="round"/>'
+        );
+      }
+
+      // #003 PACKBEAST: 3/4 wolf-hound head with asymmetric eyes & snarling snout
+      if (arch === 'packbeast') {
+        return (
+          '<ellipse cx="69" cy="47" rx="4.8" ry="5.5" fill="#0b0d14"/>' +
+          '<circle cx="69" cy="47" r="3.4" fill="' + p.accent + '"/><circle cx="68" cy="45.5" r="1.4" fill="#ffffff"/>' +
+          '<ellipse cx="86" cy="47" rx="4.2" ry="5" fill="#0b0d14"/>' +
+          '<circle cx="86" cy="47" r="3" fill="' + p.accent + '"/><circle cx="85" cy="45.5" r="1.3" fill="#ffffff"/>' +
+          '<path d="M63 41 L74 43 M82 43 L91 40" stroke="#0b0d14" stroke-width="2.3" stroke-linecap="round"/>' +
+          '<polygon points="79,53 84,53 81.5,56.5" fill="#0b0d14"/>' +
+          '<path d="M71 59 Q79 62 88 58" fill="none" stroke="#0b0d14" stroke-width="2.2" stroke-linecap="round"/>' +
+          '<polygon points="74,59.5 76,63 78,59.5" fill="#ffffff"/>'
+        );
+      }
+
+      // #004 REX: Single side-facing eye + brow aligned with its natural open side-profile jaw (NO extra front mouth)
+      if (arch === 'rex') {
+        return (
+          '<circle cx="65" cy="35" r="6" fill="#0b0d14"/>' +
+          '<circle cx="65" cy="35" r="4.3" fill="' + p.accent + '"/>' +
+          '<ellipse cx="66" cy="35" rx="1.8" ry="3.5" fill="#0b0d14"/>' +
+          '<circle cx="63.5" cy="33" r="1.8" fill="#ffffff"/>' +
+          '<path d="M58 28 L72 30.5" stroke="#0b0d14" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<circle cx="84" cy="36" r="1.8" fill="#0b0d14"/>'
+        );
+      }
+
+      // #005 REAPER: Hollow skull eye sockets with pinpoint soul-flames & stitched skull teeth
+      if (arch === 'reaper') {
+        return (
+          '<ellipse cx="43" cy="44" rx="5.5" ry="6.2" fill="#0b0d14"/>' +
+          '<ellipse cx="58" cy="44" rx="5.5" ry="6.2" fill="#0b0d14"/>' +
+          '<circle cx="43" cy="44.5" r="2.4" fill="' + p.accent + '"/><circle cx="58" cy="44.5" r="2.4" fill="' + p.accent + '"/>' +
+          '<polygon points="50.5,48 48.5,52 52.5,52" fill="#0b0d14"/>' +
+          '<rect x="43" y="54" width="15" height="5.5" rx="2" fill="#0b0d14"/>' +
+          '<line x1="47" y1="54" x2="47" y2="59.5" stroke="#e2e8f0" stroke-width="1.6"/>' +
+          '<line x1="50.5" y1="54" x2="50.5" y2="59.5" stroke="#e2e8f0" stroke-width="1.6"/>' +
+          '<line x1="54" y1="54" x2="54" y2="59.5" stroke="#e2e8f0" stroke-width="1.6"/>'
+        );
+      }
+
+      // #006 ABERRATION: Three asymmetric astral eyes above a wide jagged chasm mouth
+      if (arch === 'aberration') {
+        return (
+          '<circle cx="47" cy="42" r="4.5" fill="#0b0d14"/><circle cx="47" cy="42" r="3" fill="' + p.accent + '"/><circle cx="46" cy="41" r="1.2" fill="#ffffff"/>' +
+          '<circle cx="60" cy="36" r="5.5" fill="#0b0d14"/><circle cx="60" cy="36" r="3.8" fill="' + p.accent + '"/><circle cx="58.5" cy="34.5" r="1.5" fill="#ffffff"/>' +
+          '<circle cx="73" cy="42" r="4.5" fill="#0b0d14"/><circle cx="73" cy="42" r="3" fill="' + p.accent + '"/><circle cx="72" cy="41" r="1.2" fill="#ffffff"/>' +
+          '<path d="M46 53 Q60 64 74 53 Q60 57 46 53 Z" fill="#0b0d14" stroke="#0b0d14" stroke-width="2"/>' +
+          '<polygon points="51,54 53,58 55,54.5" fill="#ffffff"/><polygon points="65,54.5 67,58 69,54" fill="#ffffff"/>'
+        );
+      }
+
+      // #007 DRAGON: Fierce angled draconic eyes, flared nostrils & serrated fangs
+      if (arch === 'dragon') {
+        return (
+          '<polygon points="49,44 60,47 58,52 49,50" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>' +
+          '<polygon points="83,44 72,47 74,52 83,50" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>' +
+          '<circle cx="55" cy="48" r="1.8" fill="#0b0d14"/><circle cx="77" cy="48" r="1.8" fill="#0b0d14"/>' +
+          '<circle cx="62" cy="54" r="1.4" fill="#0b0d14"/><circle cx="70" cy="54" r="1.4" fill="#0b0d14"/>' +
+          '<path d="M54 60 L60 58 L66 60 L72 58 L78 60" fill="none" stroke="#0b0d14" stroke-width="2.3" stroke-linecap="round"/>' +
+          '<polygon points="57,59.5 59,64 61,59.5" fill="#ffffff"/><polygon points="71,59.5 73,64 75,59.5" fill="#ffffff"/>'
+        );
+      }
+
+      // #008 VIPER: True 3/4 profile with 1 visible slit-pupil eye + forked tongue protruding diagonally bottom-right
+      if (arch === 'serpent') {
+        return (
+          '<ellipse cx="67" cy="39" rx="6.2" ry="5.4" fill="#0b0d14"/>' +
+          '<ellipse cx="67" cy="39" rx="4.5" ry="3.9" fill="' + p.accent + '"/>' +
+          '<ellipse cx="67.5" cy="39" rx="1.6" ry="3.6" fill="#0b0d14"/>' +
+          '<circle cx="65.2" cy="37" r="1.7" fill="#ffffff"/>' +
+          '<path d="M59 32.5 L74 35" stroke="#0b0d14" stroke-width="2.6" stroke-linecap="round"/>' +
+          '<circle cx="79" cy="43" r="1.5" fill="#0b0d14"/>' +
+          '<path d="M66 50 Q75 51 82 47" fill="none" stroke="#0b0d14" stroke-width="2.3" stroke-linecap="round"/>' +
+          '<path d="M76 50 L85 57 L89 55 M85 57 L86 61" fill="none" stroke="#fb7185" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
+        );
+      }
+
+      // #009 MONOLITH: Single large glowing rectangular Cyclops rune eye centered in the stone slab
+      if (arch === 'golem') {
+        return (
+          '<rect x="43" y="36" width="34" height="17" rx="4" fill="#0b0d14" stroke="#0b0d14" stroke-width="2.5"/>' +
+          '<rect x="46.5" y="39.5" width="27" height="10" rx="2" fill="' + p.accent + '"/>' +
+          '<rect x="57" y="40" width="6" height="9" rx="1.5" fill="#0b0d14"/>' +
+          '<rect x="49" y="41" width="5" height="3" rx="1" fill="#ffffff" opacity="0.9"/>'
+        );
+      }
+
+      // #010 HYDRA: Three independent snarling heads with slanted eyes and fangs
+      if (arch === 'hydra') {
+        var heads = [
+          { cx: 33, cy: 30, r: 4.5 },
+          { cx: 60, cy: 22, r: 5.5 },
+          { cx: 87, cy: 30, r: 4.5 }
+        ];
+        return heads.map(function (h) {
+          return (
+            '<circle cx="' + (h.cx - h.r * 0.85) + '" cy="' + (h.cy - 1) + '" r="' + (h.r * 0.6) + '" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="1.6"/>' +
+            '<circle cx="' + (h.cx + h.r * 0.85) + '" cy="' + (h.cy - 1) + '" r="' + (h.r * 0.6) + '" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="1.6"/>' +
+            '<circle cx="' + (h.cx - h.r * 0.85) + '" cy="' + (h.cy - 1) + '" r="1.4" fill="#0b0d14"/>' +
+            '<circle cx="' + (h.cx + h.r * 0.85) + '" cy="' + (h.cy - 1) + '" r="1.4" fill="#0b0d14"/>' +
+            '<path d="M' + (h.cx - 4) + ' ' + (h.cy + 4.5) + ' Q' + h.cx + ' ' + (h.cy + 8.5) + ' ' + (h.cx + 4) + ' ' + (h.cy + 4.5) + '" fill="none" stroke="#0b0d14" stroke-width="1.8" stroke-linecap="round"/>'
+          );
+        }).join('');
+      }
+
+      // #011 STAG: Serene crescent forest-spirit eyes & petite deer nose
+      if (arch === 'stag') {
+        return (
+          '<path d="M46 44 Q51 38 56 44" fill="none" stroke="' + p.accent + '" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<path d="M64 44 Q69 38 74 44" fill="none" stroke="' + p.accent + '" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<polygon points="57.5,49 62.5,49 60,52.5" fill="#0b0d14"/>' +
+          '<path d="M55 55 Q60 58 65 55" fill="none" stroke="#0b0d14" stroke-width="2" stroke-linecap="round"/>'
+        );
+      }
+
+      // #012 JELLYFISH: Large bioluminescent oval eyes & wavy translucent mouth
+      if (arch === 'jellyfish') {
+        return (
+          '<ellipse cx="48" cy="42" rx="5.5" ry="7" fill="#0b0d14"/>' +
+          '<ellipse cx="72" cy="42" rx="5.5" ry="7" fill="#0b0d14"/>' +
+          '<ellipse cx="48" cy="42" rx="3.8" ry="5" fill="' + p.accent + '"/>' +
+          '<ellipse cx="72" cy="42" rx="3.8" ry="5" fill="' + p.accent + '"/>' +
+          '<circle cx="46.5" cy="39.5" r="2" fill="#ffffff"/><circle cx="70.5" cy="39.5" r="2" fill="#ffffff"/>' +
+          '<path d="M53 53 Q56.5 56 60 53 Q63.5 56 67 53" fill="none" stroke="#0b0d14" stroke-width="2.1" stroke-linecap="round"/>'
+        );
+      }
+
+      // #013 CLOCKWORK: Concentric gear-dial eyes & sharp hooked golden beak
+      if (arch === 'clockwork') {
+        return (
+          '<circle cx="48" cy="52" r="7.5" fill="#0b0d14" stroke="#fbbf24" stroke-width="2"/>' +
+          '<circle cx="72" cy="52" r="7.5" fill="#0b0d14" stroke="#fbbf24" stroke-width="2"/>' +
+          '<circle cx="48" cy="52" r="4.2" fill="' + p.accent + '"/><circle cx="72" cy="52" r="4.2" fill="' + p.accent + '"/>' +
+          '<line x1="48" y1="52" x2="48" y2="47" stroke="#0b0d14" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<line x1="72" y1="52" x2="76" y2="52" stroke="#0b0d14" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<polygon points="55,60 65,60 60,68" fill="#fbbf24" stroke="#0b0d14" stroke-width="2"/>'
+        );
+      }
+
+      // #014 LICH: Angular triangular pharaoh skull sockets & grinning skeletal jaw
+      if (arch === 'lich') {
+        return (
+          '<polygon points="45,42 55,39 54,46 46,46" fill="#0b0d14"/>' +
+          '<polygon points="75,42 65,39 66,46 74,46" fill="#0b0d14"/>' +
+          '<circle cx="50" cy="43" r="2.2" fill="' + p.accent + '"/><circle cx="70" cy="43" r="2.2" fill="' + p.accent + '"/>' +
+          '<polygon points="60,46 58,50 62,50" fill="#0b0d14"/>' +
+          '<path d="M51 54 L69 54 L67 59 L53 59 Z" fill="#0b0d14"/>' +
+          '<line x1="56" y1="54" x2="56" y2="59" stroke="#f8fafc" stroke-width="1.6"/>' +
+          '<line x1="60" y1="54" x2="60" y2="59" stroke="#f8fafc" stroke-width="1.6"/>' +
+          '<line x1="64" y1="54" x2="64" y2="59" stroke="#f8fafc" stroke-width="1.6"/>'
+        );
+      }
+
+      // #015 MANTIS: Sharp triangular insect eyes & curved pincer mandibles
+      if (arch === 'mantis') {
+        return (
+          '<polygon points="44,43 55,46 51,52 43,49" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2.1"/>' +
+          '<polygon points="76,43 65,46 69,52 77,49" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2.1"/>' +
+          '<circle cx="49" cy="47" r="1.5" fill="#0b0d14"/><circle cx="71" cy="47" r="1.5" fill="#0b0d14"/>' +
+          '<path d="M52 54 Q55 61 59 58" fill="none" stroke="#0b0d14" stroke-width="2.5" stroke-linecap="round"/>' +
+          '<path d="M68 54 Q65 61 61 58" fill="none" stroke="#0b0d14" stroke-width="2.5" stroke-linecap="round"/>'
+        );
+      }
+
+      // #016 KITSUNE: Upturned fox-slit eyes, cheek whiskers & playful cat smile
+      if (arch === 'kitsune') {
+        return (
+          '<path d="M44 46 Q50 40 56 46" fill="none" stroke="#0b0d14" stroke-width="3" stroke-linecap="round"/>' +
+          '<path d="M64 46 Q70 40 76 46" fill="none" stroke="#0b0d14" stroke-width="3" stroke-linecap="round"/>' +
+          '<circle cx="50" cy="45.5" r="2.2" fill="' + p.accent + '"/><circle cx="70" cy="45.5" r="2.2" fill="' + p.accent + '"/>' +
+          '<line x1="42" y1="50" x2="46" y2="50" stroke="' + p.accent + '" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<line x1="74" y1="50" x2="78" y2="50" stroke="' + p.accent + '" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<path d="M54 54 Q57 58 60 54 Q63 58 66 54" fill="none" stroke="#0b0d14" stroke-width="2.1" stroke-linecap="round"/>'
+        );
+      }
+
+      // #017 ANGLER: Wide-set abyssal eyes & gaping needle-tooth trench jaw
+      if (arch === 'angler') {
+        return (
+          '<circle cx="45" cy="47" r="5.5" fill="#fef08a" stroke="#0b0d14" stroke-width="2.2"/>' +
+          '<circle cx="71" cy="47" r="5.5" fill="#fef08a" stroke="#0b0d14" stroke-width="2.2"/>' +
+          '<circle cx="46" cy="47" r="2" fill="#0b0d14"/><circle cx="70" cy="47" r="2" fill="#0b0d14"/>' +
+          '<path d="M41 62 Q58 76 75 62 Q58 66 41 62 Z" fill="#450a0a" stroke="#0b0d14" stroke-width="2.3"/>' +
+          '<polygon points="46,63 48,68 50,63.5" fill="#ffffff"/><polygon points="56,64 58,69 60,64" fill="#ffffff"/><polygon points="66,63.5 68,68 70,63" fill="#ffffff"/>'
+        );
+      }
+
+      // #018 OCTOPUS: Horizontal cephalopod bar-pupils & puckered siphon mouth
+      if (arch === 'octopus') {
+        return (
+          '<circle cx="48" cy="47" r="6.2" fill="#fef08a" stroke="#0b0d14" stroke-width="2.2"/>' +
+          '<circle cx="72" cy="47" r="6.2" fill="#fef08a" stroke="#0b0d14" stroke-width="2.2"/>' +
+          '<rect x="44" y="45.5" width="8" height="3" rx="1.2" fill="#0b0d14"/>' +
+          '<rect x="68" y="45.5" width="8" height="3" rx="1.2" fill="#0b0d14"/>' +
+          '<ellipse cx="60" cy="58" rx="4.5" ry="3.5" fill="#0b0d14" stroke="' + p.secondary + '" stroke-width="1.5"/>'
+        );
+      }
+
+      // #019 MYCONID: Tucked under mushroom cap with glossy button eyes
+      if (arch === 'myconid') {
+        return (
+          '<circle cx="51" cy="68" r="4.8" fill="#0b0d14"/>' +
+          '<circle cx="69" cy="68" r="4.8" fill="#0b0d14"/>' +
+          '<circle cx="49.5" cy="66.5" r="1.9" fill="#ffffff"/>' +
+          '<circle cx="67.5" cy="66.5" r="1.9" fill="#ffffff"/>' +
+          '<path d="M55 76 Q60 80 65 76" fill="none" stroke="#0b0d14" stroke-width="2.2" stroke-linecap="round"/>'
+        );
+      }
+
+      // #020 GARGOYLE: Armored T-visor helm slit glowing from within
+      if (arch === 'gargoyle') {
+        return (
+          '<path d="M43 58 L77 58 L77 63 L63 63 L63 75 L57 75 L57 63 L43 63 Z" fill="#0b0d14" stroke="#0b0d14" stroke-width="2"/>' +
+          '<rect x="46" y="59.5" width="28" height="2.5" fill="' + p.accent + '"/>' +
+          '<rect x="59" y="61" width="2" height="12" fill="' + p.accent + '"/>'
+        );
+      }
+
+      // #021 SCORPION: Four clustered arachnid eyes & serrated chelicerae
+      if (arch === 'scorpion') {
+        return (
+          '<circle cx="45" cy="66" r="4.5" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>' +
+          '<circle cx="59" cy="66" r="4.5" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>' +
+          '<circle cx="37" cy="68" r="2.8" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="1.6"/>' +
+          '<circle cx="67" cy="68" r="2.8" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="1.6"/>' +
+          '<circle cx="45" cy="66" r="1.6" fill="#0b0d14"/><circle cx="59" cy="66" r="1.6" fill="#0b0d14"/>' +
+          '<path d="M46 74 Q49 79 51 76 M58 74 Q55 79 53 76" fill="none" stroke="#0b0d14" stroke-width="2.3" stroke-linecap="round"/>'
+        );
+      }
+
+      // #022 BEETLE: Armored eye slits & lower pincer mandibles
+      if (arch === 'beetle') {
+        return (
+          '<polygon points="43,56 55,59 54,63 43,61" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>' +
+          '<polygon points="77,56 65,59 66,63 77,61" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>' +
+          '<path d="M51 68 Q55 75 59 71 M69 68 Q65 75 61 71" fill="none" stroke="#0b0d14" stroke-width="2.5" stroke-linecap="round"/>'
+        );
+      }
+
+      // #023 BAT: Sonar eyes, upturned bat nose-leaf & twin vampire fangs
+      if (arch === 'bat') {
+        return (
+          '<circle cx="49" cy="56" r="5.8" fill="#0b0d14"/><circle cx="49" cy="56" r="4" fill="' + p.accent + '"/><circle cx="47.5" cy="54.5" r="1.7" fill="#ffffff"/>' +
+          '<circle cx="71" cy="56" r="5.8" fill="#0b0d14"/><circle cx="71" cy="56" r="4" fill="' + p.accent + '"/><circle cx="69.5" cy="54.5" r="1.7" fill="#ffffff"/>' +
+          '<polygon points="60,58 57,62 63,62" fill="#0b0d14"/>' +
+          '<path d="M51 66 Q60 71 69 66" fill="none" stroke="#0b0d14" stroke-width="2.3" stroke-linecap="round"/>' +
+          '<polygon points="53,67 55,72 57,67.5" fill="#ffffff"/><polygon points="63,67.5 65,72 67,67" fill="#ffffff"/>'
+        );
+      }
+
+      // #024 TORTOISE: Side-profile turtle head with single squint eye & snapping beak
+      if (arch === 'tortoise') {
+        return (
+          '<circle cx="96" cy="63" r="4.2" fill="#0b0d14"/>' +
+          '<circle cx="96" cy="63" r="2.8" fill="' + p.accent + '"/><circle cx="95" cy="62" r="1.2" fill="#ffffff"/>' +
+          '<path d="M91 58 L101 60" stroke="#0b0d14" stroke-width="2.2" stroke-linecap="round"/>' +
+          '<path d="M93 70 L105 69 L102 74 Z" fill="#fbbf24" stroke="#0b0d14" stroke-width="1.8"/>'
+        );
+      }
+
+      // #025 PHOENIX: Flame-crested eyes & golden raptor beak
+      return (
+        '<polygon points="44,49 55,52 53,56 44,54" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>' +
+        '<polygon points="76,49 65,52 67,56 76,54" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>' +
+        '<circle cx="50" cy="52.5" r="1.7" fill="#0b0d14"/><circle cx="70" cy="52.5" r="1.7" fill="#0b0d14"/>' +
+        '<polygon points="55,58 65,58 60,66" fill="#fbbf24" stroke="#0b0d14" stroke-width="2"/>'
+      );
+    }
+
     function renderMonsterSVG(species, widthPx, heightPx, opts) {
       if (!species) return '';
       var o = opts || {};
@@ -1874,43 +2200,37 @@
           monsterCoreSvg += '<circle cx="' + x2.toFixed(1) + '" cy="' + y2.toFixed(1) + '" r="2.2" fill="' + p.accent + '"/>';
         }
         monsterCoreSvg += '<circle cx="60" cy="62" r="' + (26 + mIdx) + '" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="3"/>';
-        monsterCoreSvg += '<ellipse cx="60" cy="56" rx="14" ry="11" fill="#f8fafc" stroke="#0b0d14" stroke-width="2.3"/><circle cx="60" cy="56" r="7" fill="' + p.accent + '"/><circle cx="60" cy="56" r="3" fill="#0b0d14"/>';
       } else if (arch === 'moth') {
         monsterCoreSvg += '<path d="M46 54 L10 24 L16 66 L26 84 L46 74 Z M74 54 L110 24 L104 66 L94 84 L74 74 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.7"/>';
         monsterCoreSvg += '<ellipse cx="60" cy="76" rx="13" ry="19" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.5"/>';
-        monsterCoreSvg += '<ellipse cx="60" cy="52" rx="17" ry="14" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.6"/>';
-        monsterCoreSvg += '<circle cx="51" cy="52" r="6.5" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/><circle cx="69" cy="52" r="6.5" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>';
+        monsterCoreSvg += '<ellipse cx="60" cy="52" rx="19" ry="15" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.6"/>';
       } else if (arch === 'packbeast') {
         monsterCoreSvg += '<rect x="26" y="54" width="66" height="30" rx="13" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
         monsterCoreSvg += '<rect x="30" y="78" width="10" height="20" rx="4" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.3"/><rect x="68" y="80" width="10" height="20" rx="4" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.3"/>';
-        monsterCoreSvg += '<circle cx="76" cy="48" r="18" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<circle cx="75" cy="30" r="10.5" fill="#f5f5f4" stroke="#0b0d14" stroke-width="2.2"/><circle cx="71" cy="29" r="2" fill="#0b0d14"/><circle cx="79" cy="29" r="2" fill="#0b0d14"/>';
+        monsterCoreSvg += '<circle cx="76" cy="48" r="19" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
+        monsterCoreSvg += '<circle cx="75" cy="28" r="9.5" fill="#f5f5f4" stroke="#0b0d14" stroke-width="2.2"/><circle cx="71" cy="27" r="1.8" fill="#0b0d14"/><circle cx="79" cy="27" r="1.8" fill="#0b0d14"/>';
       } else if (arch === 'rex') {
         monsterCoreSvg += '<path d="M36 74 Q12 80 12 96 Q32 98 46 86 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.7"/>';
         monsterCoreSvg += '<ellipse cx="54" cy="70" rx="20" ry="22" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<path d="M44 36 C44 20 88 20 92 38 C94 48 80 54 64 52 L84 58 C78 65 54 64 46 52 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<circle cx="62" cy="35" r="5" fill="#fef08a" stroke="#0b0d14" stroke-width="2"/>';
+        monsterCoreSvg += '<path d="M44 36 C44 20 88 20 92 38 C94 50 80 56 64 54 L84 60 C78 67 54 66 46 54 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
+        monsterCoreSvg += '<polygon points="68,53 71,57 74,53.5" fill="#ffffff"/><polygon points="76,54 79,57.5 82,53.5" fill="#ffffff"/>';
       } else if (arch === 'reaper') {
         monsterCoreSvg += '<path d="M28 52 C26 24 72 20 74 50 L72 86 L34 86 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<circle cx="50" cy="44" r="18" fill="#e2e8f0" stroke="#0b0d14" stroke-width="2.6"/>';
-        monsterCoreSvg += '<ellipse cx="44" cy="44" rx="5.5" ry="6.5" fill="#0b0d14"/><ellipse cx="58" cy="44" rx="5.5" ry="6.5" fill="#0b0d14"/>';
+        monsterCoreSvg += '<circle cx="50" cy="45" r="18" fill="#e2e8f0" stroke="#0b0d14" stroke-width="2.6"/>';
         monsterCoreSvg += '<polygon points="78,56 88,50 96,60 88,72 76,66" fill="' + p.accent + '" stroke="#fbbf24" stroke-width="2.2"/>';
       } else if (arch === 'aberration') {
         monsterCoreSvg += '<path d="M24 64 Q12 34 38 18 Q50 8 60 16 Q70 8 82 18 Q108 34 96 64 Z" fill="' + p.accent + '" opacity="0.65" stroke="#0b0d14" stroke-width="2.2"/>';
-        monsterCoreSvg += '<ellipse cx="60" cy="46" rx="20" ry="15" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<path d="M44 56 Q60 72 76 56 Q72 74 48 74 Z" fill="#7f1d1d" stroke="#0b0d14" stroke-width="2.4"/>';
+        monsterCoreSvg += '<ellipse cx="60" cy="48" rx="22" ry="18" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
       } else if (arch === 'dragon') {
         monsterCoreSvg += '<path d="M38 56 L10 34 L16 56 L8 72 L24 80 L38 72 Z M82 56 L110 34 L104 56 L112 72 L96 80 L82 72 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.6"/>';
         monsterCoreSvg += '<ellipse cx="52" cy="74" rx="18" ry="20" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<path d="M40 44 C40 26 90 26 90 46 C90 62 76 70 62 68 C48 66 40 58 40 44 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<ellipse cx="56" cy="48" rx="6.5" ry="5" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/><ellipse cx="78" cy="48" rx="6.5" ry="5" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>';
+        monsterCoreSvg += '<path d="M40 46 C40 26 90 26 90 48 C90 64 76 72 62 70 C48 68 40 60 40 46 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
       } else if (arch === 'serpent') {
         monsterCoreSvg += '<path d="M24 84 C16 68 38 62 56 70 C74 78 66 96 42 96 C26 96 20 90 24 84 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<path d="M42 36 C44 16 82 22 86 48 C82 62 66 64 52 54 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<circle cx="56" cy="42" r="6.5" fill="#0b0d14"/><circle cx="54.5" cy="40" r="2.5" fill="' + p.highlight + '"/>';
+        monsterCoreSvg += '<path d="M42 36 C44 16 84 22 88 48 C84 62 66 64 52 54 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
       } else if (arch === 'golem') {
         monsterCoreSvg += '<polygon points="60,16 88,42 82,86 38,86 32,42" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="3"/>';
-        monsterCoreSvg += '<polygon points="60,46 70,58 60,70 50,58" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2.3"/>';
+        monsterCoreSvg += '<polygon points="60,64 70,74 60,84 50,74" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2.3"/>';
       } else if (arch === 'hydra') {
         monsterCoreSvg += '<ellipse cx="60" cy="76" rx="26" ry="18" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
         monsterCoreSvg += '<path d="M44 64 Q30 44 34 30 M60 62 Q60 38 60 22 M76 64 Q90 44 86 30" fill="none" stroke="' + p.primary + '" stroke-width="9" stroke-linecap="round"/>';
@@ -1918,35 +2238,34 @@
       } else if (arch === 'stag') {
         monsterCoreSvg += '<path d="M48 34 L34 10 L24 18 M72 34 L86 10 L96 18" fill="none" stroke="' + p.accent + '" stroke-width="4" stroke-linecap="round"/>';
         monsterCoreSvg += '<ellipse cx="60" cy="72" rx="22" ry="18" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<circle cx="60" cy="44" r="17" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.6"/>';
+        monsterCoreSvg += '<circle cx="60" cy="45" r="18" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.6"/>';
       } else if (arch === 'jellyfish') {
         monsterCoreSvg += '<path d="M24 56 C24 22 96 22 96 56 Q76 64 60 56 Q44 64 24 56 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
         monsterCoreSvg += '<path d="M34 58 Q28 82 38 98 M60 58 Q60 86 60 102 M86 58 Q92 82 82 98" fill="none" stroke="' + p.secondary + '" stroke-width="4.5" stroke-linecap="round"/>';
       } else if (arch === 'clockwork') {
         monsterCoreSvg += '<circle cx="60" cy="54" r="35" fill="none" stroke="#fbbf24" stroke-width="4" stroke-dasharray="6 4"/>';
         monsterCoreSvg += '<ellipse cx="60" cy="60" rx="24" ry="26" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<circle cx="50" cy="52" r="8" fill="#fef08a" stroke="#0b0d14" stroke-width="2.2"/><circle cx="70" cy="52" r="8" fill="#fef08a" stroke="#0b0d14" stroke-width="2.2"/>';
       } else if (arch === 'lich') {
         monsterCoreSvg += '<polygon points="40,26 48,10 60,22 72,10 80,26" fill="#fbbf24" stroke="#0b0d14" stroke-width="2.2"/>';
         monsterCoreSvg += '<path d="M34 58 L24 94 L96 94 L86 58 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
-        monsterCoreSvg += '<circle cx="60" cy="42" r="19" fill="#f1f5f9" stroke="#0b0d14" stroke-width="2.6"/>';
+        monsterCoreSvg += '<circle cx="60" cy="43" r="19" fill="#f1f5f9" stroke="#0b0d14" stroke-width="2.6"/>';
       } else if (arch === 'mantis') {
         monsterCoreSvg += '<path d="M38 56 L12 30 L26 60 M82 56 L108 30 L94 60" fill="none" stroke="' + p.accent + '" stroke-width="6" stroke-linecap="round"/>';
         monsterCoreSvg += '<ellipse cx="60" cy="72" rx="16" ry="22" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.6"/>';
-        monsterCoreSvg += '<polygon points="60,28 80,46 60,62 40,46" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.6"/>';
+        monsterCoreSvg += '<polygon points="60,28 82,46 60,64 38,46" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.6"/>';
       } else if (arch === 'kitsune') {
         monsterCoreSvg += '<path d="M34 78 Q8 64 16 44 Q28 54 36 72 M86 78 Q112 64 104 44 Q92 54 84 72" fill="none" stroke="' + p.secondary + '" stroke-width="6.5" stroke-linecap="round"/>';
         monsterCoreSvg += '<ellipse cx="60" cy="74" rx="18" ry="18" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.6"/>';
-        monsterCoreSvg += '<circle cx="60" cy="46" r="18" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.6"/>';
+        monsterCoreSvg += '<circle cx="60" cy="47" r="18" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.6"/>';
         monsterCoreSvg += '<polygon points="44,34 36,12 54,28 M76,34 84,12 66,28" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.2"/>';
       } else if (arch === 'angler') {
         monsterCoreSvg += '<path d="M58 28 Q74 10 88 22" fill="none" stroke="' + p.secondary + '" stroke-width="3.5" stroke-linecap="round"/><circle cx="90" cy="24" r="6" fill="' + p.accent + '" stroke="#ffffff" stroke-width="1.5"/>';
-        monsterCoreSvg += '<ellipse cx="56" cy="60" rx="28" ry="26" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
+        monsterCoreSvg += '<ellipse cx="58" cy="58" rx="28" ry="26" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
       } else if (arch === 'octopus') {
         monsterCoreSvg += '<path d="M36 68 Q16 80 22 96 M48 72 Q42 92 50 100 M72 72 Q78 92 70 100 M84 68 Q104 80 98 96" fill="none" stroke="' + p.primary + '" stroke-width="8" stroke-linecap="round"/>';
         monsterCoreSvg += '<path d="M34 56 C30 22 90 22 86 56 C84 70 36 70 34 56 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
       } else if (arch === 'myconid') {
-        monsterCoreSvg += '<rect x="46" y="54" width="28" height="38" rx="10" fill="#e7e5e4" stroke="#0b0d14" stroke-width="2.6"/>';
+        monsterCoreSvg += '<rect x="44" y="54" width="32" height="38" rx="11" fill="#e7e5e4" stroke="#0b0d14" stroke-width="2.6"/>';
         monsterCoreSvg += '<path d="M22 56 C22 22 98 22 98 56 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
       } else if (arch === 'gargoyle') {
         monsterCoreSvg += '<path d="M36 52 L8 28 L18 58 L36 68 Z M84 52 L112 28 L102 58 L84 68 Z" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.5"/>';
@@ -1959,19 +2278,20 @@
         monsterCoreSvg += '<ellipse cx="60" cy="64" rx="28" ry="26" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="3"/>';
       } else if (arch === 'bat') {
         monsterCoreSvg += '<path d="M44 54 L6 30 L14 60 L28 54 L34 72 L46 64 Z M76 54 L114 30 L106 60 L92 54 L86 72 L74 64 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.6"/>';
-        monsterCoreSvg += '<circle cx="60" cy="58" r="20" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.8"/>';
+        monsterCoreSvg += '<circle cx="60" cy="60" r="21" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.8"/>';
       } else if (arch === 'tortoise') {
         monsterCoreSvg += '<path d="M24 68 C24 34 96 34 96 68 Z" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="3"/>';
-        monsterCoreSvg += '<circle cx="94" cy="66" r="11" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.4"/>';
+        monsterCoreSvg += '<circle cx="94" cy="66" r="13" fill="' + p.secondary + '" stroke="#0b0d14" stroke-width="2.4"/>';
       } else {
         monsterCoreSvg += '<path d="M44 56 L8 28 L20 54 L8 66 L42 68 Z M76 56 L112 28 L100 54 L112 66 L78 68 Z" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2.6"/>';
-        monsterCoreSvg += '<ellipse cx="60" cy="58" rx="17" ry="21" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
+        monsterCoreSvg += '<ellipse cx="60" cy="56" rx="18" ry="22" fill="' + p.primary + '" stroke="#0b0d14" stroke-width="2.8"/>';
       }
 
       if (mIdx === 1) monsterCoreSvg += '<polygon points="36,36 24,22 44,30 M84,36 96,22 76,30" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>';
-      else if (mIdx === 2) monsterCoreSvg += '<circle cx="60" cy="22" r="6" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>';
+      else if (mIdx === 2) monsterCoreSvg += '<circle cx="60" cy="18" r="5.5" fill="' + p.accent + '" stroke="#0b0d14" stroke-width="2"/>';
       else if (mIdx === 3) monsterCoreSvg += '<polygon points="46,18 60,6 74,18" fill="' + p.highlight + '" stroke="#0b0d14" stroke-width="2"/>';
 
+      var foregroundFaceSvg = renderMonsterForegroundFace(arch, p);
       var outfitSvg = wrapFitTransform(buildPetOutfitLayer(o.petOutfit), outfitFit, 78);
       var hairSvg = wrapFitTransform(buildPetHairLayer(o.petHair), hairFit, 24);
       var stickerId = uid + '_vinyl';
@@ -1990,6 +2310,7 @@
         '<g filter="url(#' + stickerId + ')">' +
         backMutationSvg +
         monsterCoreSvg +
+        foregroundFaceSvg +
         outfitSvg +
         hairSvg +
         frontMutationSvg +
@@ -2385,18 +2706,28 @@
       var unlockedMilestones = Math.floor(elapsedHours / 3);
       var pending = unlockedMilestones - (state.carbMilestonesClaimed || 0);
       if (pending <= 0) {
-        showToast('Keep going! Each 3-hour block awards +150 Base XP.', '⏱️');
+        showToast('Keep going! Each 3-hour block starts at 50 Base XP (+0.25x each consecutive 3h).', '⏱️');
         return;
       }
+
+      var totalBaseAward = 0;
+      for (var step = 0; step < pending; step++) {
+        var mult = 1.0 + ((state.carbStreakCount || 0) + step) * 0.25;
+        totalBaseAward += Math.round(CARB_BASE_XP * mult);
+      }
+
       state.carbMilestonesClaimed += pending;
-      awardXP(pending * 150, event, pending + 'x 3h Carb-Free Milestone');
+      state.carbStreakCount = (state.carbStreakCount || 0) + pending;
+      var newMult = getCarbStreakMultiplier().toFixed(2);
+      awardXP(totalBaseAward, event, pending + 'x 3h Carb-Free (Streak now ' + newMult + 'x)');
     }
 
     function resetCarbTimer() {
       state.carbTimerStart = Date.now();
       state.carbMilestonesClaimed = 0;
+      state.carbStreakCount = 0;
       saveState();
-      showToast('3-hour carb-free timer restarted.', '⏱️');
+      showToast('Carbs logged — 3h timer & carb streak multiplier reset to 1.00x.', '🍞');
       updateUI();
     }
 
@@ -2632,77 +2963,78 @@
         playSound('win');
         showToast('Caught ' + enemy.variantName + ' ' + sp.name + ' (+' + shardBonus + ' 💎)!', '🎉');
         state.wildMonster = generateRandomWildEncounter();
+        saveState();
       } else {
-        appendBattleLog('🔴 ' + sp.name + ' broke free from the Capture Orb!');
-        playSound('hit');
+        appendBattleLog('💨 ' + sp.name + ' broke free from the orb!');
         enemyTurn();
       }
-      saveState();
       updateUI();
     }
 
     function useBattleItem(itemId, event) {
-      var count = state.inventory[itemId] || 0;
-      if (count <= 0) {
-        showToast('None in inventory! Buy in the Shop.', '🧪');
+      var qty = state.inventory[itemId] || 0;
+      if (qty <= 0) {
+        showToast('None left in inventory! Purchase in Shop.', '🎒');
         return;
       }
 
       if (itemId === 'c_potion' || itemId === 'c_mega_potion') {
-        if (state.currentHp >= state.maxHp) {
-          showToast('Hero HP is already full!', '💚');
+        if (state.currentHp >= state.maxHp && !state.battleLocked) {
+          showToast('Hero HP is already at 100%!', '💚');
           return;
         }
-        state.inventory[itemId] = count - 1;
+        state.inventory[itemId] = qty - 1;
         var heal = itemId === 'c_mega_potion' ? 160 : 65;
         state.currentHp = Math.min(state.maxHp, state.currentHp + heal);
+        appendBattleLog('🧪 Used Potion: restored +' + heal + ' HP (' + state.currentHp + '/' + state.maxHp + ').');
+        playSound('xp');
+
         if (state.battleLocked && state.currentHp >= state.maxHp) {
           state.battleLocked = false;
-          appendBattleLog('🔓 100% HP restored! Battle Lockout lifted!');
-          showToast('100% HP restored! Battle Lockout lifted.', '🔓');
+          appendBattleLog('🔓 100% HP restored! BATTLE LOCKOUT LIFTED!');
+          showToast('100% HP Restored — Battle Lockout Lifted!', '🔓');
+        } else if (state.battleLocked) {
+          var rem = state.maxHp - state.currentHp;
+          showToast('Healed +' + heal + ' HP. Need ' + rem + ' more HP to reach 100% and unlock battles.', '🧪');
         } else {
-          appendBattleLog('🧪 Restored +' + heal + ' HP (' + state.currentHp + '/' + state.maxHp + ').');
-          showToast('Restored +' + heal + ' HP!', '🧪');
+          showToast('Restored +' + heal + ' HP!', '💚');
         }
-        playSound('xp');
         saveState();
         updateUI();
         return;
       }
 
       if (state.battleLocked || state.currentHp <= 0) {
-        showToast('Battle Lockout! Use Potions to reach 100% HP first.', '🔒');
+        showToast('Battle Lockout active! Use Potions to reach 100% HP first.', '🔒');
         return;
       }
 
       if (itemId === 'c_grenade') {
-        state.inventory[itemId] = count - 1;
-        var enemy = state.wildMonster;
-        if (enemy) {
-          enemy.currentHp = Math.max(0, enemy.currentHp - 75);
-          appendBattleLog('💣 Plasma Spark Bomb dealt 75 DMG!');
-          playSound('hit');
-          if (enemy.currentHp <= 0) handleEnemyDefeated(event);
-          else enemyTurn();
-        }
+        state.inventory[itemId] = qty - 1;
+        appendBattleLog('💣 Threw Plasma Spark Bomb for 75 DMG!');
+        playSound('hit');
+        state.wildMonster.currentHp = Math.max(0, state.wildMonster.currentHp - 75);
+        if (state.wildMonster.currentHp <= 0) handleEnemyDefeated(event);
+        else enemyTurn();
+        updateUI();
       } else if (itemId === 'c_barrier') {
-        state.inventory[itemId] = count - 1;
+        state.inventory[itemId] = qty - 1;
         state.shieldActive = true;
-        appendBattleLog('🛡️ Aegis Keto Shield activated for next enemy attack.');
-        playSound('xp');
+        appendBattleLog('🛡️ Activated Aegis Keto Shield (blocks next enemy strike).');
+        showToast('Aegis Keto Shield active!', '🛡️');
+        saveState();
+        updateUI();
       }
-      saveState();
-      updateUI();
     }
 
     // =======================================================================
-    // 7. SHOP, WARDROBE, NESTED 400-FORM DEX & MODAL CONTROLS
+    // 7. SHOP, WARDROBE, DEX VARIANT SELECTOR, COMPANION & SAVE BACKUP
     // =======================================================================
     function switchTab(tabName) {
       activeTab = tabName;
-      document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.add('hidden'); });
-      var panel = document.getElementById('tab-' + tabName);
-      if (panel) panel.classList.remove('hidden');
+      document.querySelectorAll('.tab-panel').forEach(function (el) { el.classList.add('hidden'); });
+      var target = document.getElementById('tab-' + tabName);
+      if (target) target.classList.remove('hidden');
 
       document.querySelectorAll('.nav-btn').forEach(function (btn) {
         if (btn.dataset.tab === tabName) {
@@ -2719,131 +3051,95 @@
     function setShopCategory(cat) {
       activeShopCat = cat;
       document.querySelectorAll('.shop-cat-btn').forEach(function (btn) {
-        btn.className = 'shop-cat-btn rpg-btn text-[11px] px-3 py-1.5 shrink-0 ' + (btn.dataset.cat === cat ? 'btn-indigo' : 'btn-slate');
+        if (btn.dataset.cat === cat) {
+          btn.className = 'shop-cat-btn rpg-btn btn-indigo text-[11px] px-3 py-1.5 shrink-0';
+        } else {
+          btn.className = 'shop-cat-btn rpg-btn btn-slate text-[11px] px-3 py-1.5 shrink-0';
+        }
       });
-      renderShop();
+      renderShopList();
     }
 
-    function buyItem(itemId, event) {
+    function buyOrEquipItem(itemId, event) {
       var item = SHOP_ITEMS.find(function (i) { return i.id === itemId; });
       if (!item) return;
 
-      if (item.isSpecialWeightCosmetic && (state.totalWeightLost || 0) < (item.lbsRequired || 0)) {
-        showToast('Requires ' + item.lbsRequired + ' lbs weight lost to unlock!', '🔒');
+      var isStackable = item.category === 'consumable' || item.category === 'orb' || item.id === 'rel_shard_potion' || item.id === 'rel_master_orb_pack';
+      var alreadyOwned = !isStackable && state.ownedItems.indexOf(item.id) !== -1;
+
+      if (!alreadyOwned) {
+        if (item.isSpecialWeightCosmetic) {
+          var lost = state.totalWeightLost || 0;
+          if (lost < item.lbsRequired) {
+            showToast('Locked! Lose ' + (item.lbsRequired - lost).toFixed(1) + ' more lbs to unlock this cosmetic.', '⚖️');
+            return;
+          }
+        }
+        if (item.currency === 'shards') {
+          if (state.shadowShards < item.cost) {
+            showToast('Not enough Shadow Shards (💎 ' + item.cost + ' needed). Win battles!', '💎');
+            return;
+          }
+          state.shadowShards -= item.cost;
+        } else {
+          if (state.xpBank < item.cost) {
+            showToast('Not enough XP Bank (' + item.cost + ' XP needed). Complete Quests!', '⚡');
+            return;
+          }
+          state.xpBank -= item.cost;
+        }
+
+        if (item.id === 'rel_shard_potion') {
+          state.inventory.c_potion = (state.inventory.c_potion || 0) + 1;
+          showToast('Purchased +1 Hyper Berry Potion with Shards!', '🧪');
+        } else if (item.id === 'rel_master_orb_pack') {
+          state.inventory.orb_master = (state.inventory.orb_master || 0) + 1;
+          showToast('Purchased +1 Master Astral Orb with Shards!', '🟣');
+        } else if (isStackable) {
+          state.inventory[item.id] = (state.inventory[item.id] || 0) + 1;
+          showToast('Bought +1 ' + item.name + '!', item.icon);
+        } else {
+          state.ownedItems.push(item.id);
+          if (item.hpBonus) {
+            state.maxHp += item.hpBonus;
+            state.currentHp = Math.min(state.maxHp, state.currentHp + item.hpBonus);
+          }
+          showToast('Unlocked ' + item.name + '!', item.icon);
+        }
+        playSound('win');
+      }
+
+      if (item.category === 'weapon') state.equippedWeapon = item.id;
+      else if (item.category === 'hero_outfit' || item.targetType === 'hero_outfit') state.equippedHeroOutfit = item.id;
+      else if (item.category === 'hero_hair' || item.targetType === 'hero_hair') state.equippedHeroHair = item.id;
+      else if (item.category === 'pet_outfit' || item.targetType === 'pet_outfit') {
+        state.equippedPetOutfit = item.id;
+        saveState();
+        updateUI();
+        if (item.id !== 'po_none') openFitStudio('outfit');
+        return;
+      } else if (item.category === 'pet_hair' || item.targetType === 'pet_hair') {
+        state.equippedPetHair = item.id;
+        saveState();
+        updateUI();
+        if (item.id !== 'ph_none') openFitStudio('hair');
         return;
       }
 
-      if (item.currency === 'shards') {
-        if (state.shadowShards < item.cost) {
-          showToast('Not enough Shadow Shards (💎)!', '💎');
-          return;
-        }
-        state.shadowShards -= item.cost;
-      } else {
-        if (state.xpBank < item.cost) {
-          showToast('Not enough XP in Bank!', '⚠️');
-          return;
-        }
-        state.xpBank -= item.cost;
-      }
-
-      if (item.category === 'orb' || item.category === 'consumable') {
-        state.inventory[item.id] = (state.inventory[item.id] || 0) + 1;
-      } else if (item.id === 'rel_master_orb_pack') {
-        state.inventory.orb_master = (state.inventory.orb_master || 0) + 1;
-      } else if (item.id === 'rel_shard_potion') {
-        state.inventory.c_potion = (state.inventory.c_potion || 0) + 1;
-      } else {
-        if (!state.ownedItems.includes(item.id)) state.ownedItems.push(item.id);
-        if (item.hpBonus) {
-          state.maxHp += item.hpBonus;
-          if (!state.battleLocked) state.currentHp = Math.min(state.maxHp, state.currentHp + item.hpBonus);
-        }
-        var equipTarget = item.isSpecialWeightCosmetic ? item.targetType : item.category;
-        if (equipTarget === 'weapon') state.equippedWeapon = item.id;
-        if (equipTarget === 'hero_outfit') state.equippedHeroOutfit = item.id;
-        if (equipTarget === 'hero_hair') state.equippedHeroHair = item.id;
-        if (equipTarget === 'pet_outfit') {
-          state.equippedPetOutfit = item.id;
-          saveState();
-          updateUI();
-          if (item.id !== 'po_none') openFitStudio('outfit');
-          return;
-        }
-        if (equipTarget === 'pet_hair') {
-          state.equippedPetHair = item.id;
-          saveState();
-          updateUI();
-          if (item.id !== 'ph_none') openFitStudio('hair');
-          return;
-        }
-      }
-
-      playSound('xp');
-      spawnFloatingText('PURCHASED!', event, '#34d399');
-      showToast('Unlocked ' + item.name + '!', '🛍️');
       saveState();
       updateUI();
     }
 
-    function equipItem(itemId) {
-      var item = SHOP_ITEMS.find(function (i) { return i.id === itemId; });
-      if (!item || !state.ownedItems.includes(itemId)) return;
-      var equipTarget = item.isSpecialWeightCosmetic ? item.targetType : item.category;
-      if (equipTarget === 'weapon') state.equippedWeapon = itemId;
-      if (equipTarget === 'hero_outfit') state.equippedHeroOutfit = itemId;
-      if (equipTarget === 'hero_hair') state.equippedHeroHair = itemId;
-      if (equipTarget === 'pet_outfit') {
-        state.equippedPetOutfit = itemId;
-        saveState();
-        updateUI();
-        if (itemId !== 'po_none') openFitStudio('outfit');
-        return;
-      }
-      if (equipTarget === 'pet_hair') {
-        state.equippedPetHair = itemId;
-        saveState();
-        updateUI();
-        if (itemId !== 'ph_none') openFitStudio('hair');
-        return;
-      }
-      saveState();
-      showToast('Equipped ' + item.name + '!', '✨');
-      updateUI();
-    }
-
-    function equipHeroHairColor(idx) {
+    function setHairColor(idx) {
       state.hairColorIdx = idx;
       saveState();
       updateUI();
     }
 
-    function setActivePet(uid) {
-      state.activeCompanionId = uid;
-      saveState();
-      showToast('Active battle companion updated!', '🐾');
-      updateUI();
-    }
-
-    function selectDexVariant(speciesId, variantName, event) {
-      if (event) event.stopPropagation();
-      state.dexPreviewVariants = state.dexPreviewVariants || {};
-      state.dexPreviewVariants[speciesId] = variantName;
-      var ownedMatch = state.caughtMonsters.find(function (m) {
-        return m.speciesId === speciesId && (m.variantName || 'Standard') === variantName;
-      });
-      if (ownedMatch) {
-        state.activeCompanionId = ownedMatch.uid;
-        showToast('Equipped ' + variantName + ' variant!', '🐾');
-      }
-      saveState();
-      updateUI();
-    }
-
     function updateHeroName(val) {
-      var clean = (val || '').trim().slice(0, 16);
-      if (clean) {
-        state.heroName = clean;
+      var trimmed = (val || '').trim();
+      if (trimmed) {
+        state.heroName = trimmed.slice(0, 16);
         saveState();
         updateUI();
       }
@@ -2854,89 +3150,129 @@
       renderDexGrid();
     }
 
-    function exportSave() {
-      var str = btoa(unescape(encodeURIComponent(JSON.stringify(state))));
-      var ta = document.createElement('textarea');
-      ta.value = str;
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('Save string copied to clipboard!', '📋');
-      } catch (e) {
-        showToast('Copy failed; use Import modal.', '⚠️');
-      }
-      ta.remove();
+    function setDexSpeciesPreviewVariant(speciesId, variantName) {
+      state.dexPreviewVariants = state.dexPreviewVariants || {};
+      state.dexPreviewVariants[speciesId] = variantName;
+      saveState();
+      renderDexGrid();
     }
 
-    function importSave() {
-      var modal = document.getElementById('custom-modal');
-      var title = document.getElementById('modal-title');
-      var desc = document.getElementById('modal-desc');
-      var ta = document.getElementById('modal-textarea');
-      var btn = document.getElementById('modal-confirm-btn');
-      title.textContent = 'Import Save String';
-      desc.textContent = 'Paste a previously exported Shadow Trainer save code below:';
-      ta.value = '';
-      ta.classList.remove('hidden');
-      btn.textContent = 'Load Save';
-      btn.onclick = function () {
-        try {
-          var decoded = JSON.parse(decodeURIComponent(escape(atob(ta.value.trim()))));
-          state = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), decoded);
-          if (!state.wildMonster) state.wildMonster = generateRandomWildEncounter();
-          saveState();
-          closeModal();
-          showToast('Save imported successfully!', '✅');
-          updateUI();
-        } catch (e) {
-          showToast('Invalid save string.', '⚠️');
+    function equipCompanionBySpecies(speciesId) {
+      var preferredVar = (state.dexPreviewVariants && state.dexPreviewVariants[speciesId]) || 'Standard';
+      var matches = state.caughtMonsters.filter(function (m) { return m.speciesId === speciesId; });
+      if (matches.length === 0) return;
+
+      var exactVarMatch = matches.find(function (m) { return (m.variantName || 'Standard') === preferredVar; });
+      var chosen = exactVarMatch || matches[0];
+      state.activeCompanionId = chosen.uid;
+      saveState();
+      var sp = MONSTER_SPECIES.find(function (s) { return s.id === speciesId; });
+      showToast('Equipped ' + (chosen.variantName || 'Standard') + ' ' + sp.name + ' as companion!', '🐾');
+      updateUI();
+    }
+
+    // =======================================================================
+    // 8. LIVE TIMERS & COMPLETE UI RENDERER
+    // =======================================================================
+    function formatDuration(ms) {
+      var totalSec = Math.max(0, Math.floor(ms / 1000));
+      var hrs = Math.floor(totalSec / 3600);
+      var mins = Math.floor((totalSec % 3600) / 60);
+      var secs = totalSec % 60;
+      return String(hrs).padStart(2, '0') + ':' + String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+    }
+
+    function updateLiveTimers() {
+      if (!state) return;
+      evaluateDailyRolloverAndStreak();
+      var now = Date.now();
+      var d = new Date(now);
+      setText('live-clock-badge', d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+
+      var wlBadge = document.getElementById('wakelock-status-badge');
+      if (wlBadge) {
+        if (pedometerActive && wakeLockSentinel && !wakeLockSentinel.released) {
+          wlBadge.textContent = '☀️ Screen Locked Awake';
+          wlBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        } else if (pedometerActive) {
+          wlBadge.textContent = '📱 Sensor Active';
+          wlBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
+        } else {
+          wlBadge.textContent = '🌙 Screen Auto-Sleep';
+          wlBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-700';
         }
-      };
-      modal.classList.remove('hidden');
+      }
+
+      var multInfo = getXpMultiplierInfo();
+      setText('header-mult-badge', multInfo.effectiveMult + 'x XP');
+      setText('header-streak-text', 'Day ' + multInfo.streakDays);
+      setText('multiplier-live-value', multInfo.effectiveMult + 'x');
+      setText('streak-days-display', multInfo.streakDays + (multInfo.streakDays === 1 ? ' Day' : ' Days'));
+      setText('streak-bonus-display', '+' + multInfo.streakBonus.toFixed(1) + 'x Bonus');
+      setText('craving-penalty-display', '-' + multInfo.appliedPenalty.toFixed(2) + 'x');
+      setText('craving-6h-countdown', formatDuration(multInfo.msUntilNext6hCheck));
+
+      var teethLeft = state.lastBrushTime ? Math.max(0, SIX_HOURS_MS - (now - state.lastBrushTime)) : 0;
+      var btnTeeth = document.getElementById('btn-habit-teeth');
+      if (teethLeft > 0) {
+        setText('habit-teeth-status', 'Cooldown: ' + formatDuration(teethLeft));
+        if (btnTeeth) btnTeeth.disabled = true;
+      } else {
+        setText('habit-teeth-status', 'Ready • 6h cooldown');
+        if (btnTeeth) btnTeeth.disabled = false;
+      }
+
+      var saladLeft = state.lastSaladTime ? Math.max(0, SIX_HOURS_MS - (now - state.lastSaladTime)) : 0;
+      var btnSalad = document.getElementById('btn-habit-salad');
+      if (saladLeft > 0) {
+        setText('habit-salad-status', 'Cooldown: ' + formatDuration(saladLeft));
+        if (btnSalad) btnSalad.disabled = true;
+      } else {
+        setText('habit-salad-status', 'Ready • 6h cooldown');
+        if (btnSalad) btnSalad.disabled = false;
+      }
+
+      var carbElapsed = now - (state.carbTimerStart || now);
+      setText('carb-timer-display', formatDuration(carbElapsed));
+      var carbMult = getCarbStreakMultiplier();
+      setText('carb-mult-badge', carbMult.toFixed(2) + 'x');
+      var unlockedCarb = Math.floor(carbElapsed / (3 * 3600000));
+      var pendingCarb = Math.max(0, unlockedCarb - (state.carbMilestonesClaimed || 0));
+      var btnCarb = document.getElementById('btn-claim-carb');
+      if (btnCarb) {
+        btnCarb.disabled = pendingCarb <= 0;
+        if (pendingCarb > 0) {
+          var nextTotalBase = 0;
+          for (var s = 0; s < pendingCarb; s++) {
+            nextTotalBase += Math.round(CARB_BASE_XP * (1.0 + ((state.carbStreakCount || 0) + s) * 0.25));
+          }
+          btnCarb.textContent = 'Claim ' + pendingCarb + 'x 3h (+' + nextTotalBase + ' XP)';
+        } else {
+          var upcomingBase = Math.round(CARB_BASE_XP * carbMult);
+          btnCarb.textContent = 'Claim 3h (+' + upcomingBase + ' XP)';
+        }
+      }
+
+      var scans = pruneAndGetScans();
+      var rem = MAX_SCANS_PER_HOUR - scans.length;
+      setText('scans-remaining-count', String(rem));
+      if (rem < MAX_SCANS_PER_HOUR && scans.length > 0) {
+        var nextResetMs = SCAN_WINDOW_MS - (now - scans[0]);
+        setText('scan-cooldown-text', '+1 scan in ' + formatDuration(nextResetMs));
+      } else {
+        setText('scan-cooldown-text', '3 scans/hr ready');
+      }
     }
 
-    function resetGame() {
-      var modal = document.getElementById('custom-modal');
-      var title = document.getElementById('modal-title');
-      var desc = document.getElementById('modal-desc');
-      var ta = document.getElementById('modal-textarea');
-      var btn = document.getElementById('modal-confirm-btn');
-      title.textContent = 'Reset All Progress?';
-      desc.textContent = 'This will erase your XP Bank, Shadow Shards, caught monsters, and wardrobe items.';
-      ta.classList.add('hidden');
-      btn.textContent = 'Erase & Reset';
-      btn.onclick = function () {
-        localStorage.removeItem(STORAGE_KEY);
-        state = JSON.parse(JSON.stringify(DEFAULT_STATE));
-        state.wildMonster = generateRandomWildEncounter();
-        saveState();
-        closeModal();
-        showToast('Progress reset to Day 1.', '🔄');
-        updateUI();
-      };
-      modal.classList.remove('hidden');
-    }
-
-    function closeModal() {
-      var modal = document.getElementById('custom-modal');
-      if (modal) modal.classList.add('hidden');
-    }
-
-    // =======================================================================
-    // 8. RENDERERS & LIVE CLOCK LOOP
-    // =======================================================================
-    function renderShop() {
-      var list = document.getElementById('shop-items-list');
-      if (!list) return;
-      setText('shop-xp-balance', state.xpBank.toLocaleString() + ' XP');
-      setText('shop-shard-balance', '💎 ' + state.shadowShards);
-
-      var lostLbs = state.totalWeightLost || 0;
+    function renderShopList() {
+      var listEl = document.getElementById('shop-items-list');
+      if (!listEl) return;
       var items = SHOP_ITEMS.filter(function (i) { return i.category === activeShopCat; });
-      list.innerHTML = items.map(function (item) {
-        var isStackable = item.category === 'orb' || item.category === 'consumable' || item.id === 'rel_master_orb_pack' || item.id === 'rel_shard_potion';
-        var owned = !isStackable && state.ownedItems.includes(item.id);
+      var lostLbs = state.totalWeightLost || 0;
+
+      listEl.innerHTML = items.map(function (item) {
+        var isStackable = item.category === 'consumable' || item.category === 'orb' || item.id === 'rel_shard_potion' || item.id === 'rel_master_orb_pack';
+        var owned = !isStackable && state.ownedItems.indexOf(item.id) !== -1;
         var equipped =
           state.equippedWeapon === item.id ||
           state.equippedHeroOutfit === item.id ||
@@ -2944,446 +3280,453 @@
           state.equippedPetOutfit === item.id ||
           state.equippedPetHair === item.id;
 
-        var isWeightLocked = !!(item.isSpecialWeightCosmetic && lostLbs < (item.lbsRequired || 0));
-        var costLabel = item.currency === 'shards' ? ('💎 ' + item.cost) : (item.cost + ' XP');
-        var canAfford = !isWeightLocked && (item.currency === 'shards' ? (state.shadowShards >= item.cost) : (state.xpBank >= item.cost));
+        var weightLocked = item.isSpecialWeightCosmetic && !owned && lostLbs < item.lbsRequired;
+        var btnLabel = '';
+        var btnClass = 'btn-indigo';
+        var disabledAttr = '';
 
-        var lockBadgeHtml = '';
-        if (item.isSpecialWeightCosmetic) {
-          lockBadgeHtml = isWeightLocked
-            ? ('<div class="text-[10px] font-bold text-rose-400 mt-0.5">🔒 Lose ' + item.lbsRequired + ' lbs to unlock (' + lostLbs.toFixed(1) + '/' + item.lbsRequired + ' lbs)</div>')
-            : ('<div class="text-[10px] font-bold text-emerald-400 mt-0.5">🔓 Unlocked (' + item.lbsRequired + ' lbs milestone)</div>');
+        if (equipped) {
+          btnLabel = '✅ Equipped';
+          btnClass = 'btn-slate';
+          disabledAttr = 'disabled';
+        } else if (owned) {
+          btnLabel = 'Equip';
+          btnClass = 'btn-emerald';
+        } else if (weightLocked) {
+          btnLabel = '🔒 Lose ' + item.lbsRequired + ' lbs';
+          btnClass = 'btn-slate';
+          disabledAttr = 'disabled';
+        } else {
+          btnLabel = item.currency === 'shards' ? ('💎 ' + item.cost) : (item.cost + ' XP');
+          btnClass = item.currency === 'shards' ? 'btn-amber' : 'btn-indigo';
         }
 
-        var actionBtn = '';
-        if (owned && equipped) {
-          actionBtn = '<button type="button" onclick="equipItem(\'' + item.id + '\')" class="text-[11px] font-bold text-emerald-400 px-2.5 py-1.5">Equipped</button>';
-        } else if (owned && !equipped) {
-          actionBtn = '<button type="button" onclick="equipItem(\'' + item.id + '\')" class="rpg-btn btn-emerald text-xs px-3 py-1.5">Equip</button>';
-        } else if (isWeightLocked) {
-          actionBtn = '<button type="button" disabled class="rpg-btn btn-slate text-[11px] px-2.5 py-1.5">🔒 ' + item.lbsRequired + ' lbs</button>';
-        } else {
-          var qtyBadge = isStackable ? (' <span class="text-slate-400">(' + (state.inventory[item.id] || 0) + ')</span>') : '';
-          actionBtn = '<button type="button" onclick="buyItem(\'' + item.id + '\', event)" ' + (!canAfford ? 'disabled' : '') + ' class="rpg-btn btn-indigo text-xs px-3 py-1.5">Buy ' + costLabel + '</button>' + qtyBadge;
+        var countBadge = '';
+        if (isStackable && item.id !== 'rel_shard_potion' && item.id !== 'rel_master_orb_pack') {
+          countBadge = '<span class="text-[10px] font-mono text-indigo-300 bg-slate-900 px-1.5 py-0.5 rounded">Owned: ' + (state.inventory[item.id] || 0) + '</span>';
+        } else if (item.isSpecialWeightCosmetic) {
+          var unlockedMil = lostLbs >= item.lbsRequired;
+          countBadge = unlockedMil
+            ? '<span class="text-[10px] font-bold text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 px-1.5 py-0.5 rounded">⚖️ ' + item.lbsRequired + 'lb Milestone Unlocked</span>'
+            : '<span class="text-[10px] font-bold text-rose-300 bg-rose-500/15 border border-rose-500/35 px-1.5 py-0.5 rounded">⚖️ Requires ' + item.lbsRequired + ' lbs lost (' + lostLbs.toFixed(1) + '/' + item.lbsRequired + ')</span>';
         }
 
         return (
-          '<div class="bg-slate-950/90 border ' + (item.isSpecialWeightCosmetic ? (isWeightLocked ? 'border-rose-500/30 opacity-90' : 'border-amber-400/45') : 'border-slate-800') + ' rounded-xl p-3 flex items-center justify-between gap-2.5">' +
-          '<div class="flex items-start gap-2.5 min-w-0">' +
-          '<div class="text-2xl shrink-0">' + item.icon + '</div>' +
-          '<div class="min-w-0">' +
-          '<div class="text-xs font-bold text-white truncate">' + item.name + '</div>' +
-          '<div class="text-[11px] text-slate-400 leading-snug">' + item.desc + '</div>' +
-          lockBadgeHtml +
-          '</div></div>' +
-          '<div class="flex flex-col items-end shrink-0">' + actionBtn + '</div>' +
+          '<div class="bg-slate-950/90 border ' + (item.isSpecialWeightCosmetic ? 'border-cyan-500/35' : 'border-slate-800') + ' rounded-xl p-3 flex items-center justify-between gap-2.5">' +
+          '<div class="min-w-0 flex-1">' +
+          '<div class="flex items-center gap-1.5 flex-wrap">' +
+          '<span class="text-base">' + item.icon + '</span>' +
+          '<span class="text-xs font-bold text-white">' + item.name + '</span>' +
+          countBadge +
+          '</div>' +
+          '<p class="text-[11px] text-slate-400 mt-0.5 leading-snug">' + item.desc + '</p>' +
+          '</div>' +
+          '<button type="button" onclick="buyOrEquipItem(\'' + item.id + '\', event)" ' + disabledAttr + ' class="rpg-btn ' + btnClass + ' text-xs px-3 py-2 shrink-0">' +
+          btnLabel +
+          '</button>' +
           '</div>'
         );
       }).join('');
     }
 
-    function renderDexAndWardrobe() {
-      var heroPreview = document.getElementById('dex-hero-preview');
-      if (heroPreview) heroPreview.innerHTML = renderHeroineSVG(88, 122);
-
-      var nameInp = document.getElementById('hero-name-input');
-      if (nameInp && document.activeElement !== nameInp) nameInp.value = state.heroName;
-
-      var stats = getHeroCombatStats();
-      var statBox = document.getElementById('hero-stat-summary');
-      if (statBox) {
-        statBox.innerHTML =
-          '<div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">⚔️ ATK: <b class="text-white">' + stats.atk + '</b></div>' +
-          '<div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">❤️ HP: <b class="text-emerald-300">' + state.currentHp + '/' + state.maxHp + '</b></div>' +
-          '<div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">🎯 Catch: <b class="text-cyan-300">+' + Math.round(stats.catchBonus * 100) + '%</b></div>' +
-          '<div class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1">🐾 Caught: <b class="text-amber-300">' + state.caughtMonsters.length + '</b></div>';
-      }
-
-      var compCard = document.getElementById('active-companion-card');
-      var activePet = state.caughtMonsters.find(function (m) { return m.uid === state.activeCompanionId; }) || state.caughtMonsters[0] || null;
-      if (activePet && !state.activeCompanionId) state.activeCompanionId = activePet.uid;
-
-      if (compCard) {
-        if (activePet) {
-          var sp = MONSTER_SPECIES.find(function (s) { return s.id === activePet.speciesId; }) || MONSTER_SPECIES[0];
-          setText('active-companion-bonus', '+' + stats.petAtk + ' Companion ATK');
-          compCard.innerHTML =
-            '<div class="w-14 h-14 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center shrink-0">' +
-            renderMonsterSVG(sp, 50, 50, { hueFilter: activePet.hueFilter, mutation: activePet.mutation || 'none', petHair: state.equippedPetHair, petOutfit: state.equippedPetOutfit }) +
-            '</div>' +
-            '<div class="min-w-0 flex-1">' +
-            '<div class="text-xs font-bold text-white truncate">' + activePet.variantName + ' ' + sp.name + '</div>' +
-            '<div class="text-[10px] text-slate-400">' + sp.dexId + ' • ' + sp.rarity + ' • IV ' + activePet.ivRank + '</div>' +
-            '</div>';
-        } else {
-          setText('active-companion-bonus', 'No Companion');
-          compCard.innerHTML = '<div class="text-xs text-slate-400">Catch a wild monster in the Battle Arena to equip a companion!</div>';
-        }
-      }
-
-      var colorWrap = document.getElementById('hero-hair-colors');
-      if (colorWrap) {
-        colorWrap.innerHTML = HAIR_COLORS.map(function (hc, idx) {
-          var active = state.hairColorIdx === idx;
-          return '<button type="button" onclick="equipHeroHairColor(' + idx + ')" class="text-[10px] font-bold px-2 py-1 rounded-lg border ' + (active ? 'border-amber-400 bg-amber-500/20 text-amber-200' : 'border-slate-700 bg-slate-950 text-slate-300') + '">' + hc.name + '</button>';
-        }).join('');
-      }
-
-      function renderOwnedChips(targetId, cat) {
-        var el = document.getElementById(targetId);
-        if (!el) return;
-        var ownedList = SHOP_ITEMS.filter(function (i) {
-          var effCat = i.isSpecialWeightCosmetic ? i.targetType : i.category;
-          return effCat === cat && state.ownedItems.includes(i.id);
-        });
-        el.innerHTML = ownedList.map(function (i) {
-          var isEq = state.equippedHeroHair === i.id || state.equippedHeroOutfit === i.id || state.equippedPetHair === i.id || state.equippedPetOutfit === i.id;
-          return '<button type="button" onclick="equipItem(\'' + i.id + '\')" class="text-[10px] font-bold px-2.5 py-1 rounded-lg border ' + (isEq ? 'border-indigo-400 bg-indigo-500/25 text-indigo-200' : 'border-slate-700 bg-slate-950 text-slate-300') + '">' + i.icon + ' ' + i.name + '</button>';
-        }).join('');
-      }
-      renderOwnedChips('owned-hero-hairs', 'hero_hair');
-      renderOwnedChips('owned-hero-outfits', 'hero_outfit');
-      renderOwnedChips('owned-pet-hairs', 'pet_hair');
-      renderOwnedChips('owned-pet-outfits', 'pet_outfit');
-
-      renderDexGrid();
-    }
-
     function renderDexGrid() {
-      var grid = document.getElementById('dex-grid');
-      if (!grid) return;
-      var searchEl = document.getElementById('dex-search-input');
-      var q = (searchEl ? searchEl.value : '').trim().toLowerCase();
+      var gridEl = document.getElementById('dex-grid');
+      if (!gridEl) return;
+      var query = ((document.getElementById('dex-search-input') || {}).value || '').toLowerCase().trim();
 
-      var caughtFormKeys = new Set();
-      var caughtSpeciesIds = new Set();
+      var caughtFormsSet = {};
+      var caughtBySpecies = {};
       state.caughtMonsters.forEach(function (m) {
         var vName = m.variantName || 'Standard';
-        caughtFormKeys.add(m.speciesId + '::' + vName);
-        caughtSpeciesIds.add(m.speciesId);
+        caughtFormsSet[m.speciesId + '__' + vName] = true;
+        caughtBySpecies[m.speciesId] = caughtBySpecies[m.speciesId] || [];
+        caughtBySpecies[m.speciesId].push(m);
       });
-      setText('dex-caught-counter', 'Caught: ' + caughtFormKeys.size + ' / 400 Forms (' + caughtSpeciesIds.size + '/100 Species)');
+
+      var totalFormsUnlocked = Object.keys(caughtFormsSet).length;
+      var uniqueBaseCaught = Object.keys(caughtBySpecies).length;
+      setText('dex-caught-counter', 'Caught: ' + totalFormsUnlocked + ' / 400 Forms (' + uniqueBaseCaught + '/100 Species)');
 
       var filtered = MONSTER_SPECIES.filter(function (sp) {
         if (dexRarityFilter !== 'ALL' && sp.rarity !== dexRarityFilter) return false;
-        if (!q) return true;
-        return sp.name.toLowerCase().includes(q) || sp.dexId.toLowerCase().includes(q) || sp.rarity.toLowerCase().includes(q);
+        if (query && sp.name.toLowerCase().indexOf(query) === -1 && sp.dexId.indexOf(query) === -1 && sp.archetype.indexOf(query) === -1) return false;
+        return true;
       });
 
-      grid.innerHTML = filtered.map(function (sp) {
-        var speciesCaughtList = state.caughtMonsters.filter(function (m) { return m.speciesId === sp.id; });
-        var isAnyCaught = speciesCaughtList.length > 0;
-        var activePet = speciesCaughtList.find(function (m) { return m.uid === state.activeCompanionId; });
+      gridEl.innerHTML = filtered.map(function (sp) {
+        var speciesCatches = caughtBySpecies[sp.id] || [];
+        var isBaseCaught = speciesCatches.length > 0;
+        var selectedVarName = (state.dexPreviewVariants && state.dexPreviewVariants[sp.id]) || 'Standard';
+        var selectedVarObj = ENCOUNTER_VARIANTS.find(function (v) { return v.name === selectedVarName; }) || ENCOUNTER_VARIANTS[0];
+        var isThisFormCaught = !!caughtFormsSet[sp.id + '__' + selectedVarName];
 
-        var preferredVarName = (state.dexPreviewVariants && state.dexPreviewVariants[sp.id]) || (activePet && activePet.variantName) || (speciesCaughtList[0] && speciesCaughtList[0].variantName) || 'Standard';
-        var varDef = ENCOUNTER_VARIANTS.find(function (v) { return v.name === preferredVarName; }) || ENCOUNTER_VARIANTS[0];
-        var isSelectedVariantCaught = speciesCaughtList.some(function (m) { return (m.variantName || 'Standard') === varDef.name; });
+        var activePet = state.caughtMonsters.find(function (m) { return m.uid === state.activeCompanionId; });
+        var isEquippedSpecies = activePet && activePet.speciesId === sp.id;
+        var isEquippedExact = activePet && activePet.speciesId === sp.id && (activePet.variantName || 'Standard') === selectedVarName;
 
-        var unlockedVariantCount = 0;
-        var variantPillsHtml = ENCOUNTER_VARIANTS.map(function (v) {
-          var hasVar = speciesCaughtList.some(function (m) { return (m.variantName || 'Standard') === v.name; });
-          if (hasVar) unlockedVariantCount += 1;
-          var isSelected = varDef.name === v.name;
-          var pillClass = hasVar
-            ? (isSelected ? 'bg-indigo-500 text-white border-indigo-300' : 'bg-indigo-500/25 text-indigo-200 border-indigo-500/40')
-            : (isSelected ? 'bg-slate-800 text-slate-300 border-slate-500' : 'bg-slate-950 text-slate-500 border-slate-800');
-          return '<button type="button" onclick="selectDexVariant(\'' + sp.id + '\',\'' + v.name + '\', event)" class="text-[8px] font-bold px-1.5 py-0.5 rounded border ' + pillClass + '">' + v.short + '</button>';
+        var rarColor = {
+          Common: 'text-slate-400',
+          Uncommon: 'text-emerald-400',
+          Rare: 'text-sky-400',
+          Epic: 'text-purple-400',
+          Legendary: 'text-amber-300'
+        }[sp.rarity] || 'text-slate-400';
+
+        var varTabsHtml = ENCOUNTER_VARIANTS.map(function (v) {
+          var vCaught = !!caughtFormsSet[sp.id + '__' + v.name];
+          var isSel = v.name === selectedVarName;
+          var cls = isSel
+            ? 'bg-indigo-600/40 border-indigo-400 text-white'
+            : (vCaught ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300' : 'bg-slate-900/80 border-slate-800 text-slate-500');
+          return (
+            '<button type="button" onclick="setDexSpeciesPreviewVariant(\'' + sp.id + '\',\'' + v.name + '\')" class="border rounded px-1 py-0.5 text-[9px] font-bold flex-1 transition ' + cls + '">' +
+            v.short + (vCaught ? '✓' : '') +
+            '</button>'
+          );
         }).join('');
 
-        var equipTargetPet = speciesCaughtList.find(function (m) { return (m.variantName || 'Standard') === varDef.name; }) || speciesCaughtList[0] || null;
-        var cardClickAttr = equipTargetPet ? 'onclick="setActivePet(\'' + equipTargetPet.uid + '\')"' : '';
-
         return (
-          '<div ' + cardClickAttr + ' class="bg-slate-950/90 border ' + (activePet ? 'border-emerald-400' : isAnyCaught ? 'border-indigo-500/45 cursor-pointer' : 'border-slate-800/80 opacity-80') + ' rounded-xl p-2.5 flex flex-col items-center text-center">' +
-          '<div class="w-full flex items-center justify-between text-[9px] font-mono text-slate-400 mb-0.5">' +
-          '<span>' + sp.dexId + ' • ' + sp.rarity + '</span>' +
-          '<span class="font-bold ' + (unlockedVariantCount > 0 ? 'text-amber-300' : 'text-slate-500') + '">' + unlockedVariantCount + '/4</span>' +
+          '<div class="bg-slate-950/90 border ' + (isThisFormCaught ? 'border-indigo-500/45' : 'border-slate-800/80') + ' rounded-xl p-2 flex flex-col items-center text-center">' +
+          '<div class="w-full flex justify-between text-[9px] font-mono mb-0.5">' +
+          '<span class="text-slate-400 font-bold">' + sp.dexId + '</span>' +
+          '<span class="' + rarColor + ' font-bold">' + sp.rarity + '</span>' +
           '</div>' +
-          '<div class="w-14 h-14 flex items-center justify-center">' +
-          renderMonsterSVG(sp, 52, 52, {
-            hueFilter: isSelectedVariantCaught ? varDef.hueFilter : 'grayscale(0.85) brightness(0.65)',
-            mutation: varDef.mutation || 'none',
-            petHair: activePet ? state.equippedPetHair : 'ph_none',
-            petOutfit: activePet ? state.equippedPetOutfit : 'po_none'
+          '<div class="w-16 h-16 flex items-center justify-center ' + (isThisFormCaught ? '' : 'opacity-40 grayscale') + '">' +
+          renderMonsterSVG(sp, 62, 62, {
+            hueFilter: selectedVarObj.hueFilter,
+            mutation: selectedVarObj.mutation,
+            petHair: isEquippedExact ? state.equippedPetHair : null,
+            petOutfit: isEquippedExact ? state.equippedPetOutfit : null
           }) +
           '</div>' +
           '<div class="text-[11px] font-bold text-white truncate w-full mt-0.5">' + sp.name + '</div>' +
-          '<div class="flex items-center justify-center gap-1 flex-wrap mt-1.5 w-full">' + variantPillsHtml + '</div>' +
-          '<div class="text-[9px] font-bold mt-1 ' + (activePet ? 'text-emerald-400' : isAnyCaught ? 'text-indigo-300' : 'text-slate-500') + '">' +
-          (activePet ? ('★ Active (' + activePet.variantName + ')') : isAnyCaught ? 'Tap Card to Equip' : 'Undiscovered') +
-          '</div></div>'
+          '<div class="text-[9px] font-semibold ' + (isThisFormCaught ? 'text-emerald-300' : 'text-slate-500') + '">' +
+          selectedVarName + (isThisFormCaught ? ' (Owned)' : ' (Locked)') +
+          '</div>' +
+          '<div class="flex gap-1 w-full mt-1.5">' + varTabsHtml + '</div>' +
+          (isBaseCaught
+            ? '<button type="button" onclick="equipCompanionBySpecies(\'' + sp.id + '\')" class="rpg-btn ' + (isEquippedExact ? 'btn-emerald' : (isEquippedSpecies ? 'btn-indigo' : 'btn-slate')) + ' text-[9px] py-1 px-2 mt-1.5 w-full">' +
+              (isEquippedExact ? '🐾 Active Form' : 'Equip Companion') + '</button>'
+            : '<div class="text-[9px] text-slate-600 mt-1.5 py-0.5">Uncaught</div>') +
+          '</div>'
         );
       }).join('');
     }
 
     function updateUI() {
       if (!state) return;
-      var multInfo = getXpMultiplierInfo();
+      evaluateDailyRolloverAndStreak();
       var stats = getHeroCombatStats();
+      var needed = xpNeededForLevel(state.level);
 
+      var headerAvatar = document.getElementById('header-hero-avatar');
+      if (headerAvatar) headerAvatar.innerHTML = renderHeroineSVG(46, 56);
       setText('header-hero-name', state.heroName);
       setText('header-level-badge', 'LV.' + state.level);
-      setText('header-mult-badge', multInfo.effectiveMult.toFixed(2).replace(/\.?0+$/, '') + 'x XP');
-      setText('header-streak-text', 'Day ' + multInfo.streakDays);
       setText('header-xp-bank', state.xpBank.toLocaleString());
       setText('header-shards', '💎 ' + state.shadowShards);
-
-      var needed = xpNeededForLevel(state.level);
-      var lvlPct = Math.min(100, Math.max(0, (state.levelXp / needed) * 100));
       setText('header-level-xp-text', state.levelXp + ' / ' + needed);
-      var lvlBar = document.getElementById('header-level-bar');
-      if (lvlBar) lvlBar.style.width = lvlPct + '%';
-
-      var hpPct = Math.min(100, Math.max(0, (state.currentHp / state.maxHp) * 100));
       setText('header-hp-text', state.currentHp + ' / ' + state.maxHp);
+
+      var lvlBar = document.getElementById('header-level-bar');
+      if (lvlBar) lvlBar.style.width = Math.min(100, (state.levelXp / needed) * 100) + '%';
       var hpBar = document.getElementById('header-hp-bar');
-      if (hpBar) hpBar.style.width = hpPct + '%';
+      if (hpBar) hpBar.style.width = Math.min(100, (state.currentHp / state.maxHp) * 100) + '%';
 
-      var avatarEl = document.getElementById('header-hero-avatar');
-      if (avatarEl) avatarEl.innerHTML = renderHeroineSVG(42, 54);
-
-      var lockoutBanner = document.getElementById('battle-lockout-banner');
-      if (lockoutBanner) {
-        if (state.battleLocked || state.currentHp <= 0) lockoutBanner.classList.remove('hidden');
-        else lockoutBanner.classList.add('hidden');
-      }
-
-      setText('multiplier-live-value', multInfo.effectiveMult.toFixed(2).replace(/\.?0+$/, '') + 'x');
-      setText('streak-days-display', multInfo.streakDays + (multInfo.streakDays === 1 ? ' Day' : ' Days'));
-      setText('streak-bonus-display', '+' + multInfo.streakBonus.toFixed(1) + 'x Bonus');
-      setText('craving-penalty-display', '-' + multInfo.appliedPenalty.toFixed(2) + 'x');
-
-      var xpClaimsUsed = Math.min(CRAVING_DAILY_XP_CAP_CLAIMS, state.cravingXpClaimsToday || 0);
-      var capReached = xpClaimsUsed >= CRAVING_DAILY_XP_CAP_CLAIMS;
-      setText(
-        'craving-xp-cap-badge',
-        capReached
-          ? 'DAILY XP CAP REACHED (3/3 — 225 XP)'
-          : 'XP ' + xpClaimsUsed + '/' + CRAVING_DAILY_XP_CAP_CLAIMS + ' (225 CAP) • +20 RAGE'
-      );
-      var wUsed = Math.min(CRAVING_DAILY_XP_CAP_CLAIMS, state.waterXpClaimsToday || 0);
-      var sUsed = Math.min(CRAVING_DAILY_XP_CAP_CLAIMS, state.standXpClaimsToday || 0);
-      setText('vitality-xp-cap-badge', 'H2O ' + wUsed + '/3 • STAND ' + sUsed + '/3 • +25 VIT');
-      setText('btn-drink-water', wUsed >= CRAVING_DAILY_XP_CAP_CLAIMS ? '💧 Drink Water (+25 VIT)' : '💧 Drink Water (+55 XP)');
-      setText('btn-stand-30m', sUsed >= CRAVING_DAILY_XP_CAP_CLAIMS ? '🧍 Stand 30 Min (+25 VIT)' : '🧍 Stand 30 Min (+65 XP)');
-      setText('btn-resist-craving', capReached ? '⚔️ Parry Craving (+20 Rage)' : '⚔️ Parry Craving (+75 XP)');
-      setText('btn-resist-snack', capReached ? '🍿 Parry Snack (+20 Rage)' : '🍿 Parry Snack (+75 XP)');
+      var lockBanner = document.getElementById('battle-lockout-banner');
+      if (lockBanner) lockBanner.classList.toggle('hidden', !state.battleLocked);
 
       var bgBanner = document.getElementById('background-catchup-banner');
       if (bgBanner) {
         if ((state.pendingBackgroundSteps || 0) > 0) {
           bgBanner.classList.remove('hidden');
-          setText('background-catchup-desc', 'Estimated +' + state.pendingBackgroundSteps + ' steps from while minimized.');
+          setText('background-catchup-desc', 'Claim +' + state.pendingBackgroundSteps + ' estimated steps from while minimized.');
         } else {
           bgBanner.classList.add('hidden');
         }
       }
 
-      var btnPedo = document.getElementById('btn-toggle-pedometer');
-      if (btnPedo) {
-        btnPedo.textContent = pedometerActive ? 'Stop Sensor' : 'Start Sensor';
-        btnPedo.className = 'rpg-btn text-xs px-3 py-2 shrink-0 ' + (pedometerActive ? 'btn-crimson' : 'btn-emerald');
+      var btnPed = document.getElementById('btn-toggle-pedometer');
+      if (btnPed) {
+        btnPed.textContent = pedometerActive ? 'Pause Sensor' : 'Start Sensor';
+        btnPed.className = 'rpg-btn text-xs px-3 py-2 shrink-0 ' + (pedometerActive ? 'btn-amber' : 'btn-emerald');
       }
-      setText('pedometer-steps-today', String(state.stepsToday || 0));
-      setText('pedometer-next-100', (state.unbankedSteps || 0) + '/100');
-      setText(
-        'pedometer-status-note',
-        pedometerActive
-          ? 'Sensor active & screen kept awake while visible. Tap Stop Sensor to allow normal screen sleep.'
-          : 'Sensor standby. Tap Start Sensor to track steps and lock the screen awake while walking.'
-      );
+      setText('pedometer-steps-today', state.stepsToday.toLocaleString());
+      setText('pedometer-next-100', state.unbankedSteps + '/100');
+      setText('pedometer-status-note', pedometerActive
+        ? 'Active! Screen Wake Lock keeps display awake while walking; background steps sync on return.'
+        : 'Sensor standby. Tap Start Sensor to track steps and lock the screen awake while walking.');
+
+      var stairsCount = state.habitsToday.stairs || 0;
+      setText('habit-stairs-status', 'Today: ' + stairsCount + ' / 5 max');
+      var btnStairs = document.getElementById('btn-habit-stairs');
+      if (btnStairs) {
+        btnStairs.textContent = 'Log Stairs (' + stairsCount + '/5)';
+        btnStairs.disabled = stairsCount >= 5;
+      }
+
+      var showerCount = state.habitsToday.shower || 0;
+      setText('habit-shower-status', 'Today: ' + showerCount + ' / 1 max');
+      var btnShower = document.getElementById('btn-habit-shower');
+      if (btnShower) {
+        btnShower.textContent = showerCount >= 1 ? 'Shower Done (1/1)' : 'Log Shower (0/1)';
+        btnShower.disabled = showerCount >= 1;
+      }
+
+      var crClaims = state.cravingXpClaimsToday || 0;
+      setText('craving-xp-cap-badge', 'XP ' + crClaims + '/3 (' + (crClaims * 75) + '/225 CAP) • +20 RAGE');
+      var btnCraving = document.getElementById('btn-resist-craving');
+      var btnSnack = document.getElementById('btn-resist-snack');
+      if (btnCraving) btnCraving.textContent = crClaims < 3 ? '⚔️ Parry Craving (+75 XP)' : '⚔️ Parry Craving (+20 Rage)';
+      if (btnSnack) btnSnack.textContent = crClaims < 3 ? '🍿 Parry Snack (+75 XP)' : '🍿 Parry Snack (+20 Rage)';
+
+      var wClaims = state.waterXpClaimsToday || 0;
+      var sClaims = state.standXpClaimsToday || 0;
+      setText('vitality-xp-cap-badge', 'H2O ' + wClaims + '/3 • STAND ' + sClaims + '/3 • +25 VIT');
+      var btnWater = document.getElementById('btn-drink-water');
+      var btnStand = document.getElementById('btn-stand-30m');
+      if (btnWater) btnWater.textContent = wClaims < 3 ? '💧 Drink Water (+55 XP)' : '💧 Drink Water (+25 VIT)';
+      if (btnStand) btnStand.textContent = sClaims < 3 ? '🧍 Stand 30 Min (+65 XP)' : '🧍 Stand 30 Min (+25 VIT)';
+
+      setText('carb-milestones-claimed', String(state.carbMilestonesClaimed || 0));
 
       var btnAm = document.getElementById('btn-run-am');
       var btnPm = document.getElementById('btn-run-pm');
       if (btnAm) {
         btnAm.disabled = !!state.runAmDoneToday;
-        btnAm.textContent = state.runAmDoneToday ? '✅ 5:00 AM Done' : (state.runPmDoneToday ? '🌅 5:00 AM (+1,100 Combo!)' : '🌅 5:00 AM Run (+300 XP)');
+        btnAm.textContent = state.runAmDoneToday ? '✅ 5:00 AM Run Done' : (state.runPmDoneToday ? '🌅 5:00 AM Combo (+1,100 XP)' : '🌅 5:00 AM Run (+300 XP)');
       }
       if (btnPm) {
         btnPm.disabled = !!state.runPmDoneToday;
-        btnPm.textContent = state.runPmDoneToday ? '✅ 5:00 PM Done' : (state.runAmDoneToday ? '🌇 5:00 PM (+1,100 Combo!)' : '🌇 5:00 PM Run (+300 XP)');
+        btnPm.textContent = state.runPmDoneToday ? '✅ 5:00 PM Run Done' : (state.runAmDoneToday ? '🌇 5:00 PM Combo (+1,100 XP)' : '🌇 5:00 PM Run (+300 XP)');
       }
 
       setText('current-weight-badge', state.lastWeight !== null ? (state.lastWeight + ' lbs') : 'No Weigh-In');
       setText('weight-lost-total-badge', (state.totalWeightLost || 0).toFixed(1) + ' lbs lost');
 
-      // Battle Arena UI
+      // Battle Tab
       var enemy = state.wildMonster;
-      if (enemy) {
-        var sp = MONSTER_SPECIES.find(function (s) { return s.id === enemy.speciesId; }) || MONSTER_SPECIES[0];
-        setText('battle-wild-title', sp.dexId + ' ' + enemy.variantName + ' ' + sp.name);
-        var enemyBadges = document.getElementById('battle-enemy-badges');
-        if (enemyBadges) {
-          enemyBadges.innerHTML =
-            '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">' + sp.rarity + '</span>' +
-            '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">IV ' + enemy.ivRank + '</span>' +
-            '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">+' + Math.max(5, Math.round(sp.shardReward * enemy.ivMult)) + ' 💎</span>';
-        }
-        var eHpPct = Math.min(100, Math.max(0, (enemy.currentHp / enemy.maxHp) * 100));
-        var eBar = document.getElementById('battle-enemy-hp-bar');
-        if (eBar) eBar.style.width = eHpPct + '%';
-        setText('battle-enemy-hp-label', enemy.currentHp + '/' + enemy.maxHp + ' HP');
+      var wildSp = MONSTER_SPECIES.find(function (s) { return s.id === enemy.speciesId; }) || MONSTER_SPECIES[0];
+      setText('battle-wild-title', wildSp.dexId + ' ' + wildSp.name);
 
-        var enemySprite = document.getElementById('battle-enemy-sprite');
-        if (enemySprite) {
-          enemySprite.innerHTML = renderMonsterSVG(sp, 98, 98, { hueFilter: enemy.hueFilter, mutation: enemy.mutation || 'none' });
-        }
-      }
+      var bHero = document.getElementById('battle-hero-sprite');
+      if (bHero) bHero.innerHTML = renderHeroineSVG(76, 106);
 
-      var bHeroSprite = document.getElementById('battle-hero-sprite');
-      if (bHeroSprite) bHeroSprite.innerHTML = renderHeroineSVG(74, 102);
-
-      var bPetSprite = document.getElementById('battle-pet-sprite');
-      if (bPetSprite) {
-        var activePet = state.caughtMonsters.find(function (m) { return m.uid === state.activeCompanionId; }) || state.caughtMonsters[0];
+      var activePet = state.caughtMonsters.find(function (m) { return m.uid === state.activeCompanionId; }) || state.caughtMonsters[0];
+      var bPet = document.getElementById('battle-pet-sprite');
+      if (bPet) {
         if (activePet) {
-          var pSp = MONSTER_SPECIES.find(function (s) { return s.id === activePet.speciesId; }) || MONSTER_SPECIES[0];
-          bPetSprite.innerHTML = renderMonsterSVG(pSp, 46, 46, {
+          var petSp = MONSTER_SPECIES.find(function (s) { return s.id === activePet.speciesId; }) || MONSTER_SPECIES[0];
+          bPet.innerHTML = renderMonsterSVG(petSp, 48, 48, {
             hueFilter: activePet.hueFilter,
             mutation: activePet.mutation || 'none',
             petHair: state.equippedPetHair,
             petOutfit: state.equippedPetOutfit
           });
         } else {
-          bPetSprite.innerHTML = '';
+          bPet.innerHTML = '';
         }
       }
 
       setText('battle-hero-label', state.heroName + ' (LV.' + state.level + ')');
-      var bHeroHpBar = document.getElementById('battle-hero-hp-bar');
-      if (bHeroHpBar) bHeroHpBar.style.width = hpPct + '%';
       setText('battle-hero-hp-label', state.currentHp + '/' + state.maxHp + ' HP');
+      var bHeroBar = document.getElementById('battle-hero-hp-bar');
+      if (bHeroBar) bHeroBar.style.width = Math.min(100, (state.currentHp / state.maxHp) * 100) + '%';
+
+      var bEnemy = document.getElementById('battle-enemy-sprite');
+      if (bEnemy) {
+        bEnemy.innerHTML = renderMonsterSVG(wildSp, 108, 108, {
+          hueFilter: enemy.hueFilter,
+          mutation: enemy.mutation || 'none'
+        });
+      }
+      var badgesEl = document.getElementById('battle-enemy-badges');
+      if (badgesEl) {
+        badgesEl.innerHTML =
+          '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 border border-indigo-500/40">' + enemy.variantName + '</span>' +
+          '<span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">IV ' + enemy.ivRank + '</span>';
+      }
+      setText('battle-enemy-hp-label', enemy.currentHp + '/' + enemy.maxHp + ' HP');
+      var bEnemyBar = document.getElementById('battle-enemy-hp-bar');
+      if (bEnemyBar) bEnemyBar.style.width = Math.min(100, (enemy.currentHp / enemy.maxHp) * 100) + '%';
+
       setText('battle-rage-value', state.rage + '/100');
       setText('battle-vitality-value', (state.vitality || 0) + '/100');
       setText('battle-hero-atk', String(stats.atk));
-      setText('battle-shield-status', state.shieldActive ? 'ACTIVE' : 'Inactive');
+      setText('battle-shield-status', state.shieldActive ? 'ACTIVE (1 Block)' : 'Inactive');
 
-      var locked = state.battleLocked || state.currentHp <= 0;
-      var btnStrike = document.getElementById('btn-attack-strike');
       var btnRage = document.getElementById('btn-attack-rage');
-      var btnVitality = document.getElementById('btn-attack-vitality');
-      if (btnStrike) btnStrike.disabled = locked;
-      if (btnRage) btnRage.disabled = locked || state.rage < 50;
-      if (btnVitality) btnVitality.disabled = locked || (state.vitality || 0) < 50;
+      if (btnRage) btnRage.disabled = state.battleLocked || state.rage < 50;
+      var btnVit = document.getElementById('btn-attack-vitality');
+      if (btnVit) btnVit.disabled = state.battleLocked || (state.vitality || 0) < 50;
+      var btnStrike = document.getElementById('btn-attack-strike');
+      if (btnStrike) btnStrike.disabled = state.battleLocked;
 
       ['orb_basic', 'orb_ultra', 'orb_master', 'c_potion', 'c_mega_potion', 'c_grenade', 'c_barrier'].forEach(function (k) {
         setText('count-' + k, String(state.inventory[k] || 0));
       });
 
-      var logBox = document.getElementById('battle-log');
-      if (logBox) {
-        logBox.innerHTML = (state.battleLog || []).map(function (line) {
-          return '<div class="border-b border-slate-900/90 pb-1">' + line + '</div>';
+      var logEl = document.getElementById('battle-log');
+      if (logEl) {
+        logEl.innerHTML = (state.battleLog || []).map(function (entry) {
+          return '<div class="border-b border-slate-900 pb-1">' + entry + '</div>';
         }).join('');
       }
 
-      if (activeTab === 'dex') renderDexAndWardrobe();
-      if (activeTab === 'shop') renderShop();
-      updateLiveTimers();
-    }
+      // Dex & Hero Tab
+      var dexHero = document.getElementById('dex-hero-preview');
+      if (dexHero) dexHero.innerHTML = renderHeroineSVG(92, 124);
+      var nameInp = document.getElementById('hero-name-input');
+      if (nameInp && document.activeElement !== nameInp) nameInp.value = state.heroName;
 
-    function formatDuration(ms) {
-      var totalSec = Math.max(0, Math.floor(ms / 1000));
-      var h = Math.floor(totalSec / 3600);
-      var m = Math.floor((totalSec % 3600) / 60);
-      var s = totalSec % 60;
-      return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
-    }
+      var statSum = document.getElementById('hero-stat-summary');
+      if (statSum) {
+        statSum.innerHTML =
+          '<div class="bg-slate-950/90 border border-slate-800 rounded-lg px-2 py-1"><span class="text-slate-400">Total ATK:</span> <b class="text-amber-300">' + stats.atk + '</b></div>' +
+          '<div class="bg-slate-950/90 border border-slate-800 rounded-lg px-2 py-1"><span class="text-slate-400">Catch Bonus:</span> <b class="text-emerald-300">+' + Math.round(stats.catchBonus * 100) + '%</b></div>' +
+          '<div class="bg-slate-950/90 border border-slate-800 rounded-lg px-2 py-1"><span class="text-slate-400">Battles Won:</span> <b class="text-indigo-300">' + (state.stats.battlesWon || 0) + '</b></div>' +
+          '<div class="bg-slate-950/90 border border-slate-800 rounded-lg px-2 py-1"><span class="text-slate-400">Weight Lost:</span> <b class="text-cyan-300">' + (state.totalWeightLost || 0).toFixed(1) + ' lbs</b></div>';
+      }
 
-    function updateLiveTimers() {
-      if (!state) return;
-      var now = Date.now();
-      var d = new Date(now);
-      setText('live-clock-badge', d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-
-      var wakeBadge = document.getElementById('wakelock-status-badge');
-      if (wakeBadge) {
-        var lockActive = !!(pedometerActive && wakeLockSentinel && !wakeLockSentinel.released);
-        if (lockActive) {
-          wakeBadge.textContent = '☀️ Screen Awake Lock';
-          wakeBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-        } else if (pedometerActive) {
-          wakeBadge.textContent = '☀️ Keep-Awake Armed';
-          wakeBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      var compCard = document.getElementById('active-companion-card');
+      if (compCard) {
+        if (activePet) {
+          var cSp = MONSTER_SPECIES.find(function (s) { return s.id === activePet.speciesId; }) || MONSTER_SPECIES[0];
+          setText('active-companion-bonus', '+' + stats.petAtk + ' Companion ATK');
+          compCard.innerHTML =
+            '<div class="w-14 h-14 flex items-center justify-center shrink-0">' +
+            renderMonsterSVG(cSp, 54, 54, {
+              hueFilter: activePet.hueFilter,
+              mutation: activePet.mutation || 'none',
+              petHair: state.equippedPetHair,
+              petOutfit: state.equippedPetOutfit
+            }) +
+            '</div>' +
+            '<div class="min-w-0 flex-1">' +
+            '<div class="text-xs font-bold text-white">' + cSp.dexId + ' ' + cSp.name + '</div>' +
+            '<div class="text-[11px] text-indigo-300">' + activePet.variantName + ' • IV Rank ' + activePet.ivRank + '</div>' +
+            '</div>';
         } else {
-          wakeBadge.textContent = '🌙 Screen Auto-Sleep';
-          wakeBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-700';
+          setText('active-companion-bonus', 'No Companion');
+          compCard.innerHTML = '<div class="text-xs text-slate-400 py-2">Catch a wild monster in the Battle tab to assign your companion!</div>';
         }
       }
 
-      var multInfo = getXpMultiplierInfo();
-      setText('craving-6h-countdown', formatDuration(multInfo.msUntilNext6hCheck));
-
-      var teethRem = state.lastBrushTime ? Math.max(0, SIX_HOURS_MS - (now - state.lastBrushTime)) : 0;
-      var btnTeeth = document.getElementById('btn-habit-teeth');
-      setText('habit-teeth-status', teethRem > 0 ? ('Cooldown: ' + formatDuration(teethRem)) : 'Ready • 6h cooldown');
-      if (btnTeeth) {
-        btnTeeth.disabled = teethRem > 0;
-        btnTeeth.textContent = teethRem > 0 ? ('⏳ ' + formatDuration(teethRem)) : 'Claim Teeth';
+      var hcBox = document.getElementById('hero-hair-colors');
+      if (hcBox) {
+        hcBox.innerHTML = HAIR_COLORS.map(function (hc, idx) {
+          var activeRing = state.hairColorIdx === idx ? 'ring-2 ring-white scale-110' : 'opacity-80';
+          return '<button type="button" onclick="setHairColor(' + idx + ')" title="' + hc.name + '" class="w-6 h-6 rounded-full border border-slate-700 transition ' + activeRing + '" style="background: linear-gradient(135deg, ' + hc.main + ' 55%, ' + hc.streak + ' 55%)"></button>';
+        }).join('');
       }
 
-      var saladRem = state.lastSaladTime ? Math.max(0, SIX_HOURS_MS - (now - state.lastSaladTime)) : 0;
-      var btnSalad = document.getElementById('btn-habit-salad');
-      setText('habit-salad-status', saladRem > 0 ? ('Cooldown: ' + formatDuration(saladRem)) : 'Ready • 6h cooldown');
-      if (btnSalad) {
-        btnSalad.disabled = saladRem > 0;
-        btnSalad.textContent = saladRem > 0 ? ('⏳ ' + formatDuration(saladRem)) : 'Claim Salad';
-      }
+      renderWardrobeButtons('owned-hero-hairs', 'hero_hair', state.equippedHeroHair);
+      renderWardrobeButtons('owned-hero-outfits', 'hero_outfit', state.equippedHeroOutfit);
+      renderWardrobeButtons('owned-pet-hairs', 'pet_hair', state.equippedPetHair);
+      renderWardrobeButtons('owned-pet-outfits', 'pet_outfit', state.equippedPetOutfit);
 
-      var stairsUsed = state.habitsToday.stairs || 0;
-      var btnStairs = document.getElementById('btn-habit-stairs');
-      setText('habit-stairs-status', 'Today: ' + stairsUsed + ' / 5 max');
-      if (btnStairs) {
-        btnStairs.disabled = stairsUsed >= 5;
-        btnStairs.textContent = stairsUsed >= 5 ? '✅ Max (5/5)' : ('Log Stairs (' + stairsUsed + '/5)');
-      }
+      if (activeTab === 'dex') renderDexGrid();
+      setText('shop-xp-balance', state.xpBank.toLocaleString() + ' XP');
+      setText('shop-shard-balance', '💎 ' + state.shadowShards);
+      if (activeTab === 'shop') renderShopList();
 
-      var showerUsed = state.habitsToday.shower || 0;
-      var btnShower = document.getElementById('btn-habit-shower');
-      setText('habit-shower-status', 'Today: ' + showerUsed + ' / 1 max');
-      if (btnShower) {
-        btnShower.disabled = showerUsed >= 1;
-        btnShower.textContent = showerUsed >= 1 ? '✅ Done (1/1)' : 'Log Shower (0/1)';
-      }
+      updateLiveTimers();
+    }
 
-      var carbElapsed = Math.max(0, now - (state.carbTimerStart || now));
-      setText('carb-timer-display', formatDuration(carbElapsed));
-      var unlocked3h = Math.floor(carbElapsed / (3 * 3600000));
-      var pending3h = Math.max(0, unlocked3h - (state.carbMilestonesClaimed || 0));
-      setText('carb-milestones-claimed', String(state.carbMilestonesClaimed || 0));
-      var btnCarb = document.getElementById('btn-claim-carb');
-      if (btnCarb) {
-        btnCarb.disabled = pending3h <= 0;
-        btnCarb.textContent = pending3h > 0 ? ('Claim ' + pending3h + 'x (+' + (pending3h * 150) + ' XP)') : 'Claim 3h (+150 XP)';
-      }
-
-      var scans = pruneAndGetScans();
-      var remScans = Math.max(0, MAX_SCANS_PER_HOUR - scans.length);
-      setText('scans-remaining-count', String(remScans));
-      var scanBtn = document.getElementById('btn-scan-wild');
-      if (scanBtn) scanBtn.disabled = remScans <= 0 || state.battleLocked || state.currentHp <= 0;
-      if (scans.length > 0 && remScans < MAX_SCANS_PER_HOUR) {
-        var oldest = Math.min.apply(null, scans);
-        var nextRestoreMs = Math.max(0, SCAN_WINDOW_MS - (now - oldest));
-        setText('scan-cooldown-text', '+1 scan in ' + formatDuration(nextRestoreMs));
-      } else {
-        setText('scan-cooldown-text', '3 scans/hr ready');
-      }
+    function renderWardrobeButtons(containerId, cat, equippedId) {
+      var el = document.getElementById(containerId);
+      if (!el) return;
+      var owned = SHOP_ITEMS.filter(function (i) {
+        var matchesCat = i.category === cat || i.targetType === cat;
+        return matchesCat && state.ownedItems.indexOf(i.id) !== -1;
+      });
+      el.innerHTML = owned.map(function (item) {
+        var isEq = item.id === equippedId;
+        return (
+          '<button type="button" onclick="buyOrEquipItem(\'' + item.id + '\', event)" class="rpg-btn ' + (isEq ? 'btn-indigo' : 'btn-slate') + ' text-[11px] px-2.5 py-1">' +
+          item.icon + ' ' + item.name +
+          '</button>'
+        );
+      }).join('');
     }
 
     // =======================================================================
-    // 9. TOP-LEVEL GLOBAL EXPORTS & INIT
+    // 9. SAVE EXPORT / IMPORT / RESET & INITIALIZATION
     // =======================================================================
+    var modalCallback = null;
+
+    function openModal(title, desc, showTextArea, onConfirm) {
+      setText('modal-title', title);
+      setText('modal-desc', desc);
+      var ta = document.getElementById('modal-textarea');
+      if (ta) {
+        ta.value = '';
+        ta.classList.toggle('hidden', !showTextArea);
+      }
+      modalCallback = onConfirm;
+      var modal = document.getElementById('custom-modal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      var modal = document.getElementById('custom-modal');
+      if (modal) modal.classList.add('hidden');
+      modalCallback = null;
+    }
+
+    function exportSave() {
+      var json = JSON.stringify(state);
+      try {
+        var tmp = document.createElement('textarea');
+        tmp.value = json;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        tmp.remove();
+        showToast('Save JSON copied to clipboard!', '📋');
+      } catch (e) {
+        openModal('Export Save JSON', 'Copy your save string below:', true, function () { closeModal(); });
+        var ta = document.getElementById('modal-textarea');
+        if (ta) { ta.value = json; ta.select(); }
+      }
+    }
+
+    function importSave() {
+      openModal('Import Save JSON', 'Paste your Shadow Trainer save string below:', true, function () {
+        var ta = document.getElementById('modal-textarea');
+        try {
+          var parsed = JSON.parse(ta.value.trim());
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          state = loadState();
+          closeModal();
+          showToast('Save data restored successfully!', '📥');
+          updateUI();
+        } catch (err) {
+          showToast('Invalid JSON save string.', '⚠️');
+        }
+      });
+    }
+
+    function resetGame() {
+      openModal('Reset All Progress?', 'This will erase your level, XP, shards, wardrobe, and caught monsters.', false, function () {
+        localStorage.removeItem(STORAGE_KEY);
+        state = loadState();
+        saveState();
+        closeModal();
+        showToast('Save reset to fresh campaign.', '🗑️');
+        updateUI();
+      });
+    }
+
+    // Top-level global bindings for immediate UI responsiveness
     window.switchTab = switchTab;
     window.setShopCategory = setShopCategory;
-    window.buyItem = buyItem;
-    window.equipItem = equipItem;
-    window.equipHeroHairColor = equipHeroHairColor;
-    window.setActivePet = setActivePet;
-    window.selectDexVariant = selectDexVariant;
+    window.buyOrEquipItem = buyOrEquipItem;
+    window.setHairColor = setHairColor;
     window.updateHeroName = updateHeroName;
     window.setDexFilter = setDexFilter;
-    window.renderDexGrid = renderDexGrid;
+    window.setDexSpeciesPreviewVariant = setDexSpeciesPreviewVariant;
+    window.equipCompanionBySpecies = equipCompanionBySpecies;
     window.togglePedometer = togglePedometer;
     window.simulateWalkStep = simulateWalkStep;
     window.addManualSteps = addManualSteps;
@@ -3410,28 +3753,27 @@
     window.resetGame = resetGame;
     window.closeModal = closeModal;
 
-    function initApp() {
-      try {
-        state = loadState();
-        evaluateDailyRolloverAndStreak();
-        saveState();
-        initFitStudioDrag();
-        updateUI();
-        setInterval(updateLiveTimers, 1000);
-      } catch (err) {
-        var banner = document.getElementById('runtime-error-banner');
-        var text = document.getElementById('runtime-error-text');
-        if (banner && text) {
-          banner.classList.remove('hidden');
-          text.textContent = String(err && err.stack ? err.stack : err);
-        }
+    function bootGame() {
+      state = loadState();
+      evaluateDailyRolloverAndStreak();
+      saveState();
+
+      var confirmBtn = document.getElementById('modal-confirm-btn');
+      if (confirmBtn) {
+        confirmBtn.addEventListener('click', function () {
+          if (typeof modalCallback === 'function') modalCallback();
+        });
       }
+
+      initFitStudioDrag();
+      updateUI();
+      setInterval(updateLiveTimers, 1000);
     }
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initApp);
+      document.addEventListener('DOMContentLoaded', bootGame);
     } else {
-      initApp();
+      bootGame();
     }
   </script>
 </body>
